@@ -1,0 +1,211 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS - For defining strict, allowed values for specific fields.
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  OWNER
+  ADMIN
+  EDITOR
+}
+
+enum PlanType {
+  TRIAL
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  IN_TRIAL
+}
+
+enum ConfigStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssetType {
+  GLB
+  TEXTURE
+  USDZ
+  IMAGE
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum TlsStatus {
+  PENDING
+  ISSUED
+  FAILED
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+}
+
+
+// -----------------------------------------------------------------------------
+// CORE MODELS
+// -----------------------------------------------------------------------------
+
+/// Represents a tenant in the multi-tenant system.
+/// Each organization is an isolated workspace.
+model Organization {
+  id               String             @id @default(cuid())
+  name             String
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  plan             PlanType           @default(TRIAL)
+  status           OrganizationStatus @default(IN_TRIAL)
+  stripeCustomerId String?            @unique
+
+  users   User[]
+  configs Config[]
+  assets  Asset[]
+  domains Domain[]
+  leads   Lead[]
+  quotes  Quote[]
+}
+
+/// Represents a user who belongs to an organization.
+model User {
+  id            String      @id @default(cuid())
+  email         String      @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  role          UserRole    @default(EDITOR)
+  lastLoginAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  @@index([organizationId])
+}
+
+/// The core configuration object for a 3D product.
+/// This model holds the JSON that drives the entire configurator experience.
+model Config {
+  id          String       @id @default(cuid())
+  name        String
+  version     Int          @default(1)
+  status      ConfigStatus @default(DRAFT)
+  /// The canonical JSON definition for the UI, 3D bindings, and pricing.
+  jsonConfig  Json
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  domains Domain[]
+
+  @@unique([organizationId, name, version])
+  @@index([organizationId])
+}
+
+/// Represents a digital asset (e.g., 3D model, texture) uploaded by an organization.
+model Asset {
+  id           String    @id @default(cuid())
+  fileName     String
+  /// The unique path/key within the object storage (e.g., S3).
+  storagePath  String    @unique
+  assetType    AssetType
+  mimeType     String
+  sizeBytes    Int
+  /// Can store asset-specific metadata, e.g., image dimensions or 3D model node names.
+  metadata     Json?
+  createdAt    DateTime  @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  @@index([organizationId])
+}
+
+/// Represents a custom domain linked to a specific configuration.
+model Domain {
+  id                 String             @id @default(cuid())
+  hostname           String             @unique
+  verificationStatus VerificationStatus @default(PENDING)
+  tlsStatus          TlsStatus          @default(PENDING)
+  verificationToken  String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  config   Config @relation(fields: [configId], references: [id], onDelete: Cascade)
+  configId String
+
+  @@index([organizationId])
+}
+
+/// Represents a lead generated when an end-user requests a quote.
+model Lead {
+  id               String   @id @default(cuid())
+  /// Stores contact info like name, email, phone submitted by the end-user.
+  customerInfo     Json
+  /// An immutable snapshot of the Config's jsonConfig at the time of quote generation for audit purposes.
+  configSnapshot   Json
+  /// An immutable snapshot of the specific fields the user selected (e.g., { "width": 5.5 }).
+  fieldsSnapshot   Json
+  createdAt        DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  /// A lead results in one quote.
+  quote Quote?
+
+  @@index([organizationId])
+}
+
+/// Represents the server-authoritative quote generated from a lead.
+model Quote {
+  id               String      @id @default(cuid())
+  /// Total price in the smallest currency unit (e.g., cents) to avoid floating-point errors.
+  totalPriceCents  Int
+  currency         String // ISO 4217 currency code, e.g., "USD"
+  /// A JSON array of line items for a detailed price breakdown.
+  lineItems        Json
+  status           QuoteStatus @default(DRAFT)
+  expiresAt        DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+
+  /// This quote was generated from one specific lead.
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId String @unique // Enforces a one-to-one relationship with Lead
+
+  @@index([organizationId])
+}

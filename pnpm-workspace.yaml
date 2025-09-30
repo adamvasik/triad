@@ -1,0 +1,15 @@
+packages:
+  - packages/*
+  - services/*
+  - scripts/*
+  - infra-scripts/*
+  - '!infra/**'
+  - '!.github/**'
+
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@swc/core'
+  - prisma
+  - unrs-resolver

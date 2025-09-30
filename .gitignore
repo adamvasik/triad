@@ -1,0 +1,73 @@
+# Node.js dependencies
+node_modules/
+.pnp/
+.pnpm-store/
+
+# pnpm lock file (optional if you always want to track it)
+# pnpm-lock.yaml
+
+# Build outputs
+dist/
+build/
+out/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# Docker
+*.dockerignore
+docker-compose.override.yml
+*.pid
+docker-compose.override.env
+**/tmp/
+**/cache/
+**/dist/
+
+# Coverage / test reports
+coverage/
+*.lcov
+
+# Optional IDEs
+.idea/
+*.iml
+
+# Temporary files
+*.swp
+*.swo
+*.tmp
+
+# npm / pnpm / node logs
+.npm/
+pnpm-debug.log
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Local build artifacts from frontend (Vite/React)
+**/services/*/dist/
+**/packages/*/dist/
+
+# OS generated files
+ehthumbs.db
+Desktop.ini
+
+# Misc
+*.tgz

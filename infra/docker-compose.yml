@@ -1,0 +1,60 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: triad
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - 5432:5432
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+
+  minio:
+    image: minio/minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio123
+    ports:
+      - 9000:9000
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    ports:
+      - 4000:4000
+    env_file: ../services/api/.env.local
+    depends_on:
+      - postgres
+      - redis
+      - minio
+
+  worker:
+    build:
+      context: ..
+      dockerfile: services/worker/Dockerfile
+    env_file: ../services/worker/.env.local
+    depends_on:
+      - redis
+      - minio
+      - postgres
+
+  preview-ui:
+    build:
+      context: ..
+      dockerfile: services/preview-ui/Dockerfile
+    ports:
+      - 3000:80
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
