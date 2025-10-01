@@ -13,13 +13,6 @@ datasource db {
 // -----------------------------------------------------------------------------
 // ENUMS - For defining strict, allowed values for specific fields.
 // -----------------------------------------------------------------------------
-
-enum UserRole {
-  OWNER
-  ADMIN
-  EDITOR
-}
-
 enum PlanType {
   TRIAL
   BASIC
@@ -90,23 +83,169 @@ model Organization {
   quotes  Quote[]
 }
 
-/// Represents a user who belongs to an organization.
+/// Represents a user who belongs to an organization
 model User {
-  id            String      @id @default(cuid())
-  email         String      @unique
-  passwordHash  String
+  id                String        @id @default(cuid())
+  email             String        @unique
+  emailVerified     DateTime?
+  passwordHash      String?       // null for social-only or magic-link users
   firstName     String?
   lastName      String?
-  role          UserRole    @default(EDITOR)
-  lastLoginAt   DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  roles             UserRole[]    // relation table
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  isSuspended       Boolean       @default(false)
+  // relations
+  sessions          Session[]
+  refreshTokens     RefreshToken[]
+  verificationTokens VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  mfaDevices        MfaDevice[]
+  apiKeys           ApiKey[]
+  accounts          Account[]     // OAuth providers if needed
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String
 
   @@index([organizationId])
 }
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  users     User[]
+  // other tenant-level settings
+}
+
+model UserRole {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  role      Role     @relation(fields: [roleId], references: [id])
+  roleId    String
+  @@unique([userId, roleId])
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+  permissions Permission[]
+  userRoles   UserRole[]
+}
+
+model Permission {
+  id   String @id @default(cuid())
+  name String @unique
+  // Role-Permission linking if needed
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id])
+  userId       String
+  ip           String?
+  userAgent    String?
+  deviceInfo   String?
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+  isValid      Boolean  @default(true)
+  // optional machine fingerprint, geo etc.
+  refreshTokens RefreshToken[]
+  @@index([userId])
+}
+
+model RefreshToken {
+  id            String   @id @default(cuid())
+  tokenHash     String   // HASH(token) using bcrypt/argon2/sha256+HMAC
+  user          User     @relation(fields: [userId], references: [id])
+  userId        String
+  session       Session? @relation(fields: [sessionId], references: [id])
+  sessionId     String?
+  issuedAt      DateTime @default(now())
+  expiresAt     DateTime // set for rotation policy
+  revoked       Boolean  @default(false)
+  replacedById  String?  // link to rotated token
+  replacedBy    RefreshToken? @relation("tokenReplacements", fields: [replacedById], references: [id])
+  replacements  RefreshToken[] @relation("tokenReplacements")
+  ip            String?
+  createdAt     DateTime @default(now())
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  tokenHash String   // store hashed token
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  purpose   String   // 'emailVerification' | 'magicLink'
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  consumed  Boolean  @default(false)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model MfaDevice {
+  id             String   @id @default(cuid())
+  user           User     @relation(fields: [userId], references: [id])
+  userId         String
+  // For time-based one-time passwords (TOTP)
+  type           String   // 'totp' | 'webauthn' etc.
+  label          String?
+  secretHash     String   // hashed TOTP secret
+  confirmed      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime?
+  isPrimary      Boolean  @default(false)
+  @@index([userId])
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  keyHash     String   // hashed API key (only give raw to user once)
+  name        String?
+  expiresAt   DateTime?
+  revoked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  @@index([userId])
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  provider           String
+  providerAccountId  String
+  user               User    @relation(fields: [userId], references: [id])
+  userId             String
+  access_token       String?
+  refresh_token      String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+  createdAt          DateTime @default(now())
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
 
 /// The core configuration object for a 3D product.
 /// This model holds the JSON that drives the entire configurator experience.
