@@ -161,7 +161,11 @@ export class AuthService {
 
     // 3. If rotation succeeds, issue a new access token.
     const { newDbToken, newRawToken } = rotationResult;
-    const accessToken = await this._createAccessToken(newDbToken.userId, newDbToken.sessionId);
+    const accessToken = await this._createAccessToken(newDbToken.userId, newDbToken.sessionId!);
+    return {
+      accessToken: accessToken,
+      newRefreshToken: newRawToken,
+    };
 
     return {
       accessToken,
@@ -406,5 +410,14 @@ export class AuthService {
     });
 
     return { success: true };
+  }
+
+  async validateUser(email: string, pass: string): Promise<any> {
+    const user = await this.userService.findOne({ email });
+    if (user && user.passwordHash && await argon2.verify(user.passwordHash, pass)) {
+      const { passwordHash, ...result } = user;
+      return result;
+    }
+    return null;
   }
 }

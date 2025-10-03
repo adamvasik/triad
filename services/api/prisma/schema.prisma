@@ -211,7 +211,7 @@ model ApiKey {
   id          String   @id @default(cuid())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
-  keyHash     String   // hashed API key (only give raw to user once)
+  keyHash     String   @unique // hashed API key (only give raw to user once)
   name        String?
   expiresAt   DateTime?
   revoked     Boolean  @default(false)

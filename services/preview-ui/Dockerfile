@@ -3,9 +3,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 COPY pnpm-workspace.yaml ./
 RUN corepack enable && corepack prepare pnpm@latest --activate
-RUN pnpm install --frozen-lockfile
-COPY services/preview-ui ./services/preview-ui
-COPY packages ./packages
+COPY . .
+RUN CI=true pnpm install --frozen-lockfile
 WORKDIR /app/services/preview-ui
 RUN pnpm build
 

@@ -33,7 +33,7 @@ import * as fs from 'fs';
 
         return {
           privateKey,
-          publicKey: fs.readFileSync(configService.get<string>('JWT_PUBLIC_KEY_PATH'), 'utf8'),
+          publicKey: fs.readFileSync(configService.get<string>('JWT_PUBLIC_KEY_PATH') as string, 'utf8'),
           signOptions: {
             expiresIn: configService.get<string>('ACCESS_TOKEN_TTL', '15m'),
             algorithm: configService.get('JWT_ALGORITHM', 'RS256'),

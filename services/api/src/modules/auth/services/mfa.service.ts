@@ -4,7 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { User } from '@prisma/client';
 import { authenticator } from 'otplib';
 import { toDataURL } from 'qrcode';
-import { encrypt, decrypt } from '../utils/encryption';
+import { encrypt, decrypt } from '@saas/utils/encryption';
 
 @Injectable()
 export class MfaService {
@@ -21,7 +21,7 @@ export class MfaService {
    */
   async setupMfa(user: User) {
     const secret = authenticator.generateSecret();
-    const encryptedSecret = encrypt(secret);
+    const encryptedSecret = await encrypt(secret);
 
     // Store the unconfirmed secret in the database
     await this.prisma.mfaDevice.create({
@@ -57,7 +57,7 @@ export class MfaService {
       throw new InternalServerErrorException('MFA setup not initiated for this user.');
     }
 
-    const secret = decrypt(mfaDevice.secretHash);
+    const secret = await decrypt(mfaDevice.secretHash);
     const isValid = authenticator.verify({ token: code, secret });
 
     if (!isValid) {
@@ -90,7 +90,7 @@ export class MfaService {
       throw new InternalServerErrorException('MFA is not enabled for this user.');
     }
 
-    const secret = decrypt(mfaDevice.secretHash);
+    const secret = await decrypt(mfaDevice.secretHash);
     return authenticator.verify({ token: code, secret });
   }
 }

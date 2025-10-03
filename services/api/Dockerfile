@@ -6,12 +6,12 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 COPY pnpm-workspace.yaml ./
 RUN corepack enable && corepack prepare pnpm@latest --activate
-RUN pnpm install --frozen-lockfile
+COPY . .
+RUN CI=true pnpm install --frozen-lockfile
 
 # Copy source & build
-COPY services/api ./services/api
-COPY packages ./packages
 WORKDIR /app/services/api
+RUN pnpm prisma generate
 RUN pnpm build
 
 # Runtime image

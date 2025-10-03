@@ -14,14 +14,14 @@ import {
   Delete,
   Param,
 } from '@nestjs/common';
-import { Throttler, Throttle } from 'nestjs-throttler';
-import { Response, Request } from 'express';
+import { Throttle } from 'nestjs-throttler';
+import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { MfaService } from './services/mfa.service';
 import { ApiKeyService } from './services/apiKey.service';
 import { LoginDto, SignUpDto } from './dto/auth.dto';
 import { MfaConfirmationDto, MfaVerifyDto } from './dto/mfa.dto';
-import { makeToken } from '../utils/crypto';
+import { makeToken } from '@saas/utils/crypto';
 import { CreateApiKeyDto } from './dto/api-key.dto';
 import {
   RequestPasswordResetDto,
@@ -30,7 +30,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { User } from '@prisma/client';
+import type { User } from '@prisma/client';
 import { GetUser } from './decorators/get-user.decorator';
 
 @Controller('auth')
@@ -88,7 +88,9 @@ export class AuthController {
       userAgent,
     );
 
-    this._setRefreshTokenCookie(response, refreshToken);
+    if (refreshToken) {
+      this._setRefreshTokenCookie(response, refreshToken);
+    }
     this._setCsrfTokenCookie(response);
 
     return {
@@ -272,7 +274,7 @@ export class AuthController {
   // --- Password Reset Endpoints ---
 
   @Post('password-reset/request')
-  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
+  @Throttle(5, 60000) // 5 requests per minute
   @HttpCode(HttpStatus.OK)
   async requestPasswordReset(
     @Body() requestPasswordResetDto: RequestPasswordResetDto,
@@ -283,7 +285,7 @@ export class AuthController {
   }
 
   @Post('password-reset/confirm')
-  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
+  @Throttle(5, 60000) // 5 requests per minute
   @HttpCode(HttpStatus.OK)
   async confirmPasswordReset(
     @Body() confirmPasswordResetDto: ConfirmPasswordResetDto,

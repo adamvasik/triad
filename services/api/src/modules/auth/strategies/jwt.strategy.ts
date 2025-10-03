@@ -11,17 +11,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly configService: ConfigService,
     private readonly userService: UserService,
   ) {
-    const publicKeyPath = configService.get<string>('JWT_PUBLIC_KEY_PATH');
-    if (!publicKeyPath) {
-      throw new Error('JWT_PUBLIC_KEY_PATH must be configured');
-    }
-    const publicKey = fs.readFileSync(publicKeyPath, 'utf8');
-
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: publicKey,
-      algorithms: [configService.get<string>('JWT_ALGORITHM', 'RS256')],
+      secretOrKey: fs.readFileSync(configService.get<string>('JWT_PUBLIC_KEY_PATH') as string, 'utf8'),
+      algorithms: [configService.get<string>('JWT_ALGORITHM', 'RS256') as any],
     });
   }
 

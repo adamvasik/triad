@@ -70,6 +70,10 @@ export class TokensService {
         return null;
       }
 
+      if (!oldDbToken.sessionId) {
+        return null;
+      }
+
       // 2. Revoke the old token.
       await tx.refreshToken.update({
         where: { id: oldDbToken.id },

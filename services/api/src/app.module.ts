@@ -12,12 +12,10 @@ import { APP_GUARD } from '@nestjs/core';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60, // 1 minute
-        limit: 20, // 20 requests per minute
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      ttl: 60, // 1 minute
+      limit: 20, // 20 requests per minute
+    }),
     PrismaModule,
     AuthModule,
   ],
