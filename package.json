@@ -1,0 +1,30 @@
+{
+    "name": "triad",
+    "version": "1.0.0",
+    "private": true,
+    "workspaces": [
+        "packages/*",
+        "services/*",
+        "scripts/*",
+        "infra-scripts/*",
+        "!infra/**",
+        "!.github/**"
+    ],
+    "pnpm": {
+        "overrides": {
+            "vite": "npm:rolldown-vite@7.1.12"
+        },
+        "onlyBuiltDependencies": [
+            "@nestjs/core",
+            "@prisma/client",
+            "@prisma/engines",
+            "@swc/core",
+            "argon2",
+            "bcrypt",
+            "msgpackr-extract",
+            "prisma",
+            "sharp",
+            "unrs-resolver"
+        ]
+    }
+}

@@ -15,7 +15,7 @@ WORKDIR /app/services/api
 RUN pnpm build
 
 # Runtime image
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder /app/services/api/dist ./dist

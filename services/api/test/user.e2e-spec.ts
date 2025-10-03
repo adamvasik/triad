@@ -1,13 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+const request = require('supertest');
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { User, Organization } from '@prisma/client';
+import { UserService } from '../src/modules/user/user.service';
 
 describe('UserController (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let userService: UserService;
   let organization: Organization;
   let user: User;
 
@@ -21,6 +23,7 @@ describe('UserController (e2e)', () => {
     await app.init();
 
     prisma = moduleFixture.get<PrismaService>(PrismaService);
+    userService = moduleFixture.get<UserService>(UserService);
   });
 
   beforeEach(async () => {
@@ -62,19 +65,15 @@ describe('UserController (e2e)', () => {
   });
 
   it('/users (GET)', async () => {
-    await prisma.user.create({
-      data: {
-        email: 'test1@example.com',
-        passwordHash: 'password123',
-        organizationId: organization.id,
-      },
+    await userService.create({
+      email: 'test1@example.com',
+      password: 'password123',
+      organizationId: organization.id,
     });
-    await prisma.user.create({
-      data: {
-        email: 'test2@example.com',
-        passwordHash: 'password123',
-        organizationId: organization.id,
-      },
+    await userService.create({
+      email: 'test2@example.com',
+      password: 'password123',
+      organizationId: organization.id,
     });
 
     return request(app.getHttpServer())
@@ -87,12 +86,10 @@ describe('UserController (e2e)', () => {
   });
 
   it('/users/:id (GET)', async () => {
-    const createdUser = await prisma.user.create({
-      data: {
-        email: 'test@example.com',
-        passwordHash: 'password123',
-        organizationId: organization.id,
-      },
+    const createdUser = await userService.create({
+      email: 'test@example.com',
+      password: 'password123',
+      organizationId: organization.id,
     });
 
     return request(app.getHttpServer())
@@ -105,13 +102,11 @@ describe('UserController (e2e)', () => {
   });
 
   it('/users/:id (PATCH)', async () => {
-    const createdUser = await prisma.user.create({
-      data: {
-        email: 'test@example.com',
-        passwordHash: 'password123',
-        firstName: 'Old',
-        organizationId: organization.id,
-      },
+    const createdUser = await userService.create({
+      email: 'test@example.com',
+      password: 'password123',
+      firstName: 'Old',
+      organizationId: organization.id,
     });
 
     const updateUserDto = {
@@ -129,12 +124,10 @@ describe('UserController (e2e)', () => {
   });
 
   it('/users/:id (DELETE)', async () => {
-    const createdUser = await prisma.user.create({
-      data: {
-        email: 'test@example.com',
-        passwordHash: 'password123',
-        organizationId: organization.id,
-      },
+    const createdUser = await userService.create({
+      email: 'test@example.com',
+      password: 'password123',
+      organizationId: organization.id,
     });
 
     return request(app.getHttpServer())

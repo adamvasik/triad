@@ -110,19 +110,11 @@ model User {
   @@index([organizationId])
 }
 
-model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
-  users     User[]
-  // other tenant-level settings
-}
-
 model UserRole {
   id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  role      Role     @relation(fields: [roleId], references: [id])
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
   roleId    String
   @@unique([userId, roleId])
 }
@@ -131,7 +123,6 @@ model Role {
   id          String  @id @default(cuid())
   name        String  @unique
   description String?
-  permissions Permission[]
   userRoles   UserRole[]
 }
 
@@ -143,7 +134,7 @@ model Permission {
 
 model Session {
   id           String   @id @default(cuid())
-  user         User     @relation(fields: [userId], references: [id])
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId       String
   ip           String?
   userAgent    String?
@@ -158,10 +149,10 @@ model Session {
 
 model RefreshToken {
   id            String   @id @default(cuid())
-  tokenHash     String   // HASH(token) using bcrypt/argon2/sha256+HMAC
-  user          User     @relation(fields: [userId], references: [id])
+  tokenHash     String   @unique // HASH(token) using bcrypt/argon2/sha256+HMAC
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId        String
-  session       Session? @relation(fields: [sessionId], references: [id])
+  session       Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   sessionId     String?
   issuedAt      DateTime @default(now())
   expiresAt     DateTime // set for rotation policy
@@ -179,7 +170,7 @@ model RefreshToken {
 model VerificationToken {
   id        String   @id @default(cuid())
   tokenHash String   // store hashed token
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   purpose   String   // 'emailVerification' | 'magicLink'
   expiresAt DateTime
@@ -192,7 +183,7 @@ model VerificationToken {
 model PasswordResetToken {
   id        String   @id @default(cuid())
   tokenHash String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   expiresAt DateTime
   used      Boolean  @default(false)
@@ -203,7 +194,7 @@ model PasswordResetToken {
 
 model MfaDevice {
   id             String   @id @default(cuid())
-  user           User     @relation(fields: [userId], references: [id])
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId         String
   // For time-based one-time passwords (TOTP)
   type           String   // 'totp' | 'webauthn' etc.
@@ -218,7 +209,7 @@ model MfaDevice {
 
 model ApiKey {
   id          String   @id @default(cuid())
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
   keyHash     String   // hashed API key (only give raw to user once)
   name        String?
@@ -232,7 +223,7 @@ model Account {
   id                 String  @id @default(cuid())
   provider           String
   providerAccountId  String
-  user               User    @relation(fields: [userId], references: [id])
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId             String
   access_token       String?
   refresh_token      String?

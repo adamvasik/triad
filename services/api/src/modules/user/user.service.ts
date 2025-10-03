@@ -3,22 +3,28 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { User, Prisma } from '@prisma/client';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 
 @Injectable()
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const salt = await bcrypt.genSalt();
-    const passwordHash = await bcrypt.hash(createUserDto.password, salt);
+    const passwordHash = await argon2.hash(createUserDto.password);
     
-    const { password, ...userData } = createUserDto;
+    // Prisma's create method expects the relations to be structured in a certain way.
+    // We connect to an existing organization using its ID.
+    const { password, organizationId, ...rest } = createUserDto;
 
     return this.prisma.user.create({
       data: {
-        ...userData,
+        ...rest,
         passwordHash,
+        organization: {
+          connect: {
+            id: organizationId,
+          },
+        },
       },
     });
   }
@@ -27,17 +33,20 @@ export class UserService {
     return this.prisma.user.findMany();
   }
 
-  async findOne(userWhereUniqueInput: Prisma.UserWhereUniqueInput): Promise<User | null> {
+  async findOne(
+    userWhereUniqueInput: Prisma.UserWhereUniqueInput,
+    include?: Prisma.UserInclude,
+  ): Promise<User | null> {
     return this.prisma.user.findUnique({
       where: userWhereUniqueInput,
+      include,
     });
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     const data: Prisma.UserUpdateInput = { ...updateUserDto };
     if (updateUserDto.password) {
-      const salt = await bcrypt.genSalt();
-      data.passwordHash = await bcrypt.hash(updateUserDto.password, salt);
+      data.passwordHash = await argon2.hash(updateUserDto.password);
       delete (data as Partial<UpdateUserDto>).password;
     }
 

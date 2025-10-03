@@ -1,49 +1,295 @@
-import { Controller, Post, Body, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  Res,
+  Req,
+  Get,
+  Query,
+  Ip,
+  UnauthorizedException,
+  UseGuards,
+  Delete,
+  Param,
+} from '@nestjs/common';
+import { Throttler, Throttle } from 'nestjs-throttler';
+import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
-import { CreateUserDto } from '../user/dto/create-user.dto';
-import { LocalAuthGuard } from './guards/local-auth.guard';
-import { PrismaService } from '../prisma/prisma.service';
-import { UserRole } from '@prisma/client';
+import { MfaService } from './services/mfa.service';
+import { ApiKeyService } from './services/apiKey.service';
+import { LoginDto, SignUpDto } from './dto/auth.dto';
+import { MfaConfirmationDto, MfaVerifyDto } from './dto/mfa.dto';
+import { makeToken } from '../utils/crypto';
+import { CreateApiKeyDto } from './dto/api-key.dto';
+import {
+  RequestPasswordResetDto,
+  ConfirmPasswordResetDto,
+} from './dto/password-reset.dto';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../prisma/prisma.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { User } from '@prisma/client';
+import { GetUser } from './decorators/get-user.decorator';
 
 @Controller('auth')
 export class AuthController {
   constructor(
-    private authService: AuthService,
-    private prisma: PrismaService,
+    private readonly authService: AuthService,
+    private readonly mfaService: MfaService,
+    private readonly apiKeyService: ApiKeyService,
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  @UseGuards(LocalAuthGuard)
-  @Post('login')
-  async login(@Request() req) {
-    return this.authService.login(req.user);
-  }
+  @Post('signup')
+  @HttpCode(HttpStatus.CREATED)
+  async signup(@Body() signUpDto: SignUpDto) {
+    const { email, password, firstName, lastName } = signUpDto;
 
-  @Post('register')
-  async register(@Body() createUserDto: CreateUserDto) {
-    const { email, password, firstName, lastName } = createUserDto;
-
-    // Create an organization for the new user
+    // In a multi-tenant app, org creation logic might be more complex.
+    // For now, create a simple organization for the new user.
     const organization = await this.prisma.organization.create({
       data: {
-        name: `${firstName}'s Organization`,
+        name: `${firstName || email}'s Organization`,
       },
     });
 
-    // Create the user and assign them as the organization's owner
-    const user = await this.authService.register({
+    const { user, verificationSent } = await this.authService.register({
       email,
-      passwordHash: password, // The service will hash this
+      password,
       firstName,
       lastName,
-      role: UserRole.OWNER,
-      organization: {
-        connect: {
-          id: organization.id,
-        },
-      },
+      organizationId: organization.id,
     });
 
-    // Return the newly created user and organization
-    return { user, organization };
+    return {
+      success: true,
+      userId: user.id,
+      verificationSent,
+    };
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body() loginDto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+    @Ip() ip: string,
+    @Req() request: Request,
+  ) {
+    const { email, password } = loginDto;
+    const userAgent = request.headers['user-agent'];
+    const { accessToken, refreshToken, user } = await this.authService.login(
+      email,
+      password,
+      ip,
+      userAgent,
+    );
+
+    this._setRefreshTokenCookie(response, refreshToken);
+    this._setCsrfTokenCookie(response);
+
+    return {
+      success: true,
+      accessToken,
+      user,
+    };
+  }
+  
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Ip() ip: string,
+  ) {
+    const oldRefreshToken = request.cookies['refreshToken'];
+    const csrfTokenFromCookie = request.cookies['csrfToken'];
+    const csrfTokenFromHeader = request.headers['x-csrf-token'];
+
+    if (!oldRefreshToken) {
+      throw new UnauthorizedException('Refresh token not found.');
+    }
+    if (!csrfTokenFromCookie || !csrfTokenFromHeader || csrfTokenFromCookie !== csrfTokenFromHeader) {
+      throw new UnauthorizedException('Invalid CSRF token.');
+    }
+
+    const { accessToken, newRefreshToken } = await this.authService.refreshTokenHandler(oldRefreshToken, ip);
+    
+    this._setRefreshTokenCookie(response, newRefreshToken);
+    this._setCsrfTokenCookie(response); // Re-issue a new CSRF token
+    
+    return {
+      success: true,
+      accessToken,
+    };
+  }
+  
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    const { refreshToken, csrfToken } = request.cookies;
+    const csrfTokenFromHeader = request.headers['x-csrf-token'];
+
+    // CSRF protection is important on logout to prevent malicious sites
+    // from logging a user out without their consent.
+    if (!csrfToken || !csrfTokenFromHeader || csrfToken !== csrfTokenFromHeader) {
+      throw new UnauthorizedException('Invalid CSRF token.');
+    }
+
+    if (refreshToken) {
+      await this.authService.logout(refreshToken);
+    }
+    response.clearCookie('refreshToken', this._getRefreshTokenCookieOptions());
+    response.clearCookie('csrfToken', this._getCsrfCookieOptions());
+    return { success: true };
+  }
+
+  @Get('verify')
+  @HttpCode(HttpStatus.OK)
+  async verify(@Query('token') token: string) {
+    if (!token) {
+      throw new UnauthorizedException('Verification token is missing.');
+    }
+    const result = await this.authService.verifyEmail(token);
+    return { success: true, ...result };
+  }
+
+  // --- Cookie & CSRF Helper Methods ---
+
+  private _getRefreshTokenCookieOptions() {
+    const isProduction = this.configService.get('NODE_ENV') === 'production';
+    return {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax' as const,
+      path: '/auth/refresh',
+      maxAge: parseInt(this.configService.get('REFRESH_TOKEN_TTL_DAYS', '14')) * 24 * 60 * 60 * 1000,
+    };
+  }
+
+  private _getCsrfCookieOptions() {
+    const isProduction = this.configService.get('NODE_ENV') === 'production';
+    return {
+      httpOnly: false, // Must be readable by client-side JS
+      secure: isProduction,
+      sameSite: 'lax' as const,
+      path: '/', // Make it available to the whole site for JS to read
+      maxAge: parseInt(this.configService.get('REFRESH_TOKEN_TTL_DAYS', '14')) * 24 * 60 * 60 * 1000,
+    };
+  }
+
+  private _setRefreshTokenCookie(response: Response, token: string) {
+    response.cookie('refreshToken', token, this._getRefreshTokenCookieOptions());
+  }
+
+  private _setCsrfTokenCookie(response: Response) {
+    const csrfToken = makeToken(16);
+    response.cookie('csrfToken', csrfToken, this._getCsrfCookieOptions());
+  }
+
+  // --- MFA Endpoints ---
+
+  @Post('mfa/setup')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async setupMfa(@GetUser() user: User) {
+    const { qrCodeDataUrl } = await this.mfaService.setupMfa(user);
+    return { success: true, qrCodeDataUrl };
+  }
+
+  @Post('mfa/confirm')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async confirmMfa(@GetUser() user: User, @Body() mfaConfirmationDto: MfaConfirmationDto) {
+    const { code } = mfaConfirmationDto;
+    const result = await this.mfaService.confirmMfa(user.id, code);
+    return { success: true, ...result };
+  }
+
+  @Post('mfa/verify')
+  @HttpCode(HttpStatus.OK)
+  async verifyMfa(
+    @Body() mfaVerifyDto: MfaVerifyDto,
+    @Res({ passthrough: true }) response: Response,
+    @Ip() ip: string,
+    @Req() request: Request,
+  ) {
+    const userAgent = request.headers['user-agent'];
+    // This method will need to be added to AuthService
+    const { accessToken, refreshToken, user } = await this.authService.verifyMfaAndLogin(
+      mfaVerifyDto.tempSessionId,
+      mfaVerifyDto.code,
+      ip,
+      userAgent,
+    );
+    
+    this._setRefreshTokenCookie(response, refreshToken);
+
+    return { success: true, accessToken, user };
+  }
+
+  // --- API Key Endpoints ---
+
+  @Post('api-keys')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.CREATED)
+  async createApiKey(
+    @GetUser() user: User,
+    @Body() createApiKeyDto: CreateApiKeyDto,
+  ) {
+    const { name, expiresAt } = createApiKeyDto;
+    const { rawKey, apiKey } = await this.apiKeyService.createApiKey(
+      user.id,
+      name,
+      expiresAt ? new Date(expiresAt) : undefined,
+    );
+    return { success: true, id: apiKey.id, key: rawKey }; // Return raw key ONCE
+  }
+
+  @Get('api-keys')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async listApiKeys(@GetUser() user: User) {
+    const keys = await this.apiKeyService.listApiKeysForUser(user.id);
+    return { success: true, keys };
+  }
+
+  @Delete('api-keys/:id')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async revokeApiKey(@GetUser() user: User, @Param('id') keyId: string) {
+    await this.apiKeyService.revokeApiKey(keyId, user.id);
+    return { success: true, revoked: true };
+  }
+
+  // --- Password Reset Endpoints ---
+
+  @Post('password-reset/request')
+  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
+  @HttpCode(HttpStatus.OK)
+  async requestPasswordReset(
+    @Body() requestPasswordResetDto: RequestPasswordResetDto,
+  ) {
+    await this.authService.requestPasswordReset(requestPasswordResetDto.email);
+    // Always return success to prevent user enumeration
+    return { success: true };
+  }
+
+  @Post('password-reset/confirm')
+  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
+  @HttpCode(HttpStatus.OK)
+  async confirmPasswordReset(
+    @Body() confirmPasswordResetDto: ConfirmPasswordResetDto,
+  ) {
+    const { token, newPassword } = confirmPasswordResetDto;
+    await this.authService.confirmPasswordReset(token, newPassword);
+    return { success: true };
   }
 }
