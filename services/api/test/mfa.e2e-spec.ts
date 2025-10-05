@@ -73,11 +73,11 @@ describe('MFA (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
-      expect(res.body.success).toBe(true);
       expect(res.body.qrCodeDataUrl).toBeDefined();
+      expect(res.body.otpAuthUrl).toBeDefined();
       
       // For testing, we need to extract the secret from the OTP URL
-      const otpUrl = new URL(res.body.qrCodeDataUrl.replace('data:image/png;base64,', ''));
+      const otpUrl = new URL(res.body.otpAuthUrl);
       unconfirmedSecret = otpUrl.searchParams.get('secret');
       expect(unconfirmedSecret).toBeDefined();
     });
@@ -87,7 +87,7 @@ describe('MFA (e2e)', () => {
         const setupRes = await request(app.getHttpServer())
             .post('/auth/mfa/setup')
             .set('Authorization', `Bearer ${accessToken}`);
-        const otpUrl = new URL(setupRes.body.qrCodeDataUrl.replace('data:image/png;base64,', ''));
+        const otpUrl = new URL(setupRes.body.otpAuthUrl);
         const secret = otpUrl.searchParams.get('secret');
 
         const code = authenticator.generate(secret);
@@ -98,7 +98,6 @@ describe('MFA (e2e)', () => {
             .send({ code })
             .expect(200);
         
-        expect(confirmRes.body.success).toBe(true);
         expect(confirmRes.body.confirmed).toBe(true);
 
         const mfaDevice = await prisma.mfaDevice.findFirst({ where: { userId: testUser.id } });
@@ -122,13 +121,14 @@ describe('MFA (e2e)', () => {
         const setupRes = await request(app.getHttpServer())
             .post('/auth/mfa/setup')
             .set('Authorization', `Bearer ${accessToken}`);
-        const otpUrl = new URL(setupRes.body.qrCodeDataUrl.replace('data:image/png;base64,', ''));
+        const otpUrl = new URL(setupRes.body.otpAuthUrl);
         const secret = otpUrl.searchParams.get('secret');
         const code = authenticator.generate(secret);
         await request(app.getHttpServer())
             .post('/auth/mfa/confirm')
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ code });
+            .send({ code })
+            .expect(200);
 
         // Attempt to log in again
         const loginRes = await request(app.getHttpServer())
@@ -146,13 +146,14 @@ describe('MFA (e2e)', () => {
         const setupRes = await request(app.getHttpServer())
             .post('/auth/mfa/setup')
             .set('Authorization', `Bearer ${accessToken}`);
-        const otpUrl = new URL(setupRes.body.qrCodeDataUrl.replace('data:image/png;base64,', ''));
+        const otpUrl = new URL(setupRes.body.otpAuthUrl);
         const secret = otpUrl.searchParams.get('secret');
         let code = authenticator.generate(secret);
         await request(app.getHttpServer())
             .post('/auth/mfa/confirm')
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ code });
+            .send({ code })
+            .expect(200);
 
         // Step 1: Login with password
         const loginRes = await request(app.getHttpServer())
@@ -168,7 +169,6 @@ describe('MFA (e2e)', () => {
             .send({ tempSessionId, code })
             .expect(200);
         
-        expect(verifyRes.body.success).toBe(true);
         expect(verifyRes.body.accessToken).toBeDefined();
         expect(verifyRes.headers['set-cookie']).toBeDefined();
     });

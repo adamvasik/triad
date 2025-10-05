@@ -81,13 +81,22 @@ export class AuthController {
   ) {
     const { email, password } = loginDto;
     const userAgent = request.headers['user-agent'];
-    const { accessToken, refreshToken, user } = await this.authService.login(
+    const result = await this.authService.login(
       email,
       password,
       ip,
       userAgent,
     );
 
+    if (result.mfaRequired) {
+      return {
+        success: true,
+        mfaRequired: true,
+        tempSessionId: result.tempSessionId,
+      };
+    }
+
+    const { accessToken, refreshToken, user } = result;
     if (refreshToken) {
       this._setRefreshTokenCookie(response, refreshToken);
     }
@@ -202,8 +211,8 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async setupMfa(@GetUser() user: User) {
-    const { qrCodeDataUrl } = await this.mfaService.setupMfa(user);
-    return { success: true, qrCodeDataUrl };
+    const { qrCodeDataUrl, otpAuthUrl } = await this.mfaService.setupMfa(user);
+    return { success: true, qrCodeDataUrl, otpAuthUrl };
   }
 
   @Post('mfa/confirm')

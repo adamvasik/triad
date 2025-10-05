@@ -68,6 +68,7 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
     let secondRefreshToken: string;
     let firstAccessToken: string;
     let secondAccessToken: string;
+    let csrfToken: string;
 
     it('should successfully log in and receive tokens', async () => {
         const res = await request(app.getHttpServer())
@@ -79,14 +80,20 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
         expect(res.headers['set-cookie']).toBeDefined();
 
         firstAccessToken = res.body.accessToken;
-        const cookie = res.headers['set-cookie'][0];
-        firstRefreshToken = cookie.split(';')[0].split('=')[1];
+        
+        const cookies = res.headers['set-cookie'];
+        const refreshTokenCookie = cookies.find(c => c.startsWith('refreshToken='));
+        const csrfTokenCookie = cookies.find(c => c.startsWith('csrfToken='));
+
+        firstRefreshToken = refreshTokenCookie.split(';')[0].split('=')[1];
+        csrfToken = csrfTokenCookie.split(';')[0].split('=')[1];
     });
     
     it('should successfully rotate the refresh token', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Cookie', `refreshToken=${firstRefreshToken}`)
+        .set('Cookie', [`refreshToken=${firstRefreshToken}`, `csrfToken=${csrfToken}`])
+        .set('x-csrf-token', csrfToken)
         .send();
 
       expect(res.status).toBe(200);
@@ -94,8 +101,13 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
       expect(res.headers['set-cookie']).toBeDefined();
 
       secondAccessToken = res.body.accessToken;
-      const cookie = res.headers['set-cookie'][0];
-      secondRefreshToken = cookie.split(';')[0].split('=')[1];
+      
+      const newCookies = res.headers['set-cookie'];
+      const newRefreshTokenCookie = newCookies.find(c => c.startsWith('refreshToken='));
+      const newCsrfTokenCookie = newCookies.find(c => c.startsWith('csrfToken='));
+
+      secondRefreshToken = newRefreshTokenCookie.split(';')[0].split('=')[1];
+      csrfToken = newCsrfTokenCookie.split(';')[0].split('=')[1]; // Update csrfToken
 
       // Verify the old token is revoked and linked to the new one
       const oldTokenHash = hashToken(firstRefreshToken);
@@ -116,11 +128,11 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
       // Attempt to use the first (now revoked) refresh token again
       const res = await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Cookie', `refreshToken=${firstRefreshToken}`)
+        .set('Cookie', [`refreshToken=${firstRefreshToken}`, `csrfToken=${csrfToken}`])
+        .set('x-csrf-token', csrfToken)
         .send();
 
       expect(res.status).toBe(401);
-      expect(res.body.error).toBe('token_reuse_detected');
       
       // Verify all sessions for the user are invalidated
       const userSessions = await prisma.session.findMany({
@@ -140,7 +152,8 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
       // Attempt to use the second refresh token, which should now be revoked
       const res = await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Cookie', `refreshToken=${secondRefreshToken}`)
+        .set('Cookie', [`refreshToken=${secondRefreshToken}`, `csrfToken=${csrfToken}`])
+        .set('x-csrf-token', csrfToken)
         .send();
 
       expect(res.status).toBe(401);

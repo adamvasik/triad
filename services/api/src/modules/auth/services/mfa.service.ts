@@ -38,7 +38,7 @@ export class MfaService {
     const otpAuthUrl = authenticator.keyuri(user.email, appName, secret);
 
     const qrCodeDataUrl = await toDataURL(otpAuthUrl);
-    return { qrCodeDataUrl };
+    return { qrCodeDataUrl, otpAuthUrl };
   }
 
   /**
