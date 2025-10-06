@@ -20,6 +20,8 @@ WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder /app/services/api/dist ./dist
 COPY --from=builder /app/services/api/package.json ./
+RUN npm install -g pnpm
+COPY --from=builder /app/pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 USER app
 EXPOSE 4000

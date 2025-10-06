@@ -1,5 +1,5 @@
 {
-  "name": "triad-api",
+  "name": "@triad/api",
   "version": "0.0.1",
   "description": "",
   "author": "Adam Vasik",
@@ -42,6 +42,7 @@
     "class-validator": "^0.14.2",
     "cookie-parser": "^1.4.7",
     "date-fns": "^4.1.0",
+    "dotenv": "^17.2.3",
     "nestjs-throttler": "^0.3.0",
     "otplib": "^12.0.1",
     "passport": "^0.7.0",
@@ -96,4 +97,3 @@
     "testEnvironment": "node"
   }
 }
-
