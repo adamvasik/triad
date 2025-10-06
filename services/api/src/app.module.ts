@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -6,6 +6,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ThrottlerModule, ThrottlerGuard } from 'nestjs-throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { OrganizationModule } from './modules/organization/organization.module';
+import { HostTenantMiddleware } from './common/middleware/host-tenant.middleware';
 
 @Module({
   imports: [
@@ -18,6 +20,7 @@ import { APP_GUARD } from '@nestjs/core';
     }),
     PrismaModule,
     AuthModule,
+    OrganizationModule,
   ],
   controllers: [AppController],
   providers: [
@@ -28,4 +31,8 @@ import { APP_GUARD } from '@nestjs/core';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(HostTenantMiddleware).forRoutes('*');
+  }
+}

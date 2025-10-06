@@ -1,5 +1,5 @@
 {
-  "name": "@saas/utils",
+  "name": "@triad/utils",
   "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

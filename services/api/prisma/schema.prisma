@@ -24,6 +24,14 @@ enum OrganizationStatus {
   ACTIVE
   SUSPENDED
   IN_TRIAL
+  ARCHIVED
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+  BILLING
 }
 
 enum ConfigStatus {
@@ -75,12 +83,13 @@ model Organization {
   status           OrganizationStatus @default(IN_TRIAL)
   stripeCustomerId String?            @unique
 
-  users   User[]
-  configs Config[]
-  assets  Asset[]
+  memberships OrganizationMembership[]
+  configs     Config[]
+  assets      Asset[]
   domains Domain[]
   leads   Lead[]
   quotes  Quote[]
+  invitations Invitation[]
 }
 
 /// Represents a user who belongs to an organization
@@ -104,9 +113,38 @@ model User {
   apiKeys           ApiKey[]
   accounts          Account[]     // OAuth providers if needed
 
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  organizationId String
+  memberships       OrganizationMembership[]
+  sentInvitations   Invitation[]             @relation("sentInvitations")
+}
 
+model OrganizationMembership {
+  id             String           @id @default(cuid())
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  role           OrganizationRole
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  email          String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  role           OrganizationRole
+  token          String           @unique
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+  acceptedAt     DateTime?
+  inviter    User             @relation("sentInvitations", fields: [inviterId], references: [id])
+  inviterId  String
+
+  @@unique([email, organizationId])
   @@index([organizationId])
 }
 

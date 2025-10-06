@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Organization, Prisma } from '@prisma/client';
+import { Organization, Prisma, OrganizationRole } from '@prisma/client';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 
@@ -8,14 +8,38 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 export class OrganizationService {
   constructor(private prisma: PrismaService) {}
 
-  async create(createOrganizationDto: CreateOrganizationDto): Promise<Organization> {
-    return this.prisma.organization.create({
-      data: createOrganizationDto,
+  async create(createOrganizationDto: CreateOrganizationDto, userId: string): Promise<Organization> {
+    return this.prisma.$transaction(async (prisma) => {
+      const organization = await prisma.organization.create({
+        data: {
+          name: createOrganizationDto.name,
+          plan: 'TRIAL',
+          status: 'IN_TRIAL',
+        },
+      });
+
+      await prisma.organizationMembership.create({
+        data: {
+          organizationId: organization.id,
+          userId,
+          role: 'OWNER',
+        },
+      });
+
+      return organization;
     });
   }
 
-  async findAll(): Promise<Organization[]> {
-    return this.prisma.organization.findMany();
+  async findAllForUser(userId: string): Promise<Organization[]> {
+    return this.prisma.organization.findMany({
+      where: {
+        memberships: {
+          some: {
+            userId,
+          },
+        },
+      },
+    });
   }
 
   async findOne(id: string): Promise<Organization | null> {
@@ -32,8 +56,109 @@ export class OrganizationService {
   }
 
   async remove(id: string): Promise<Organization> {
-    return this.prisma.organization.delete({
+    return this.prisma.organization.update({
       where: { id },
+      data: { status: 'ARCHIVED' },
+    });
+  }
+
+  async getMemberRole(userId: string, organizationId: string): Promise<OrganizationRole | null> {
+    const membership = await this.prisma.organizationMembership.findUnique({
+      where: {
+        userId_organizationId: {
+          userId,
+          organizationId,
+        },
+      },
+    });
+    return membership?.role ?? null;
+  }
+
+  async addMember(organizationId: string, userId: string, role: OrganizationRole) {
+    const existingMembership = await this.prisma.organizationMembership.findUnique({
+        where: {
+            userId_organizationId: {
+                userId,
+                organizationId,
+            },
+        },
+    });
+
+    if (existingMembership) {
+        throw new ConflictException('User is already a member of this organization.');
+    }
+    
+    return this.prisma.organizationMembership.create({
+      data: {
+        organizationId,
+        userId,
+        role,
+      },
+    });
+  }
+
+  async getMembers(organizationId: string) {
+    return this.prisma.organizationMembership.findMany({
+      where: { organizationId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async updateMemberRole(organizationId: string, memberId: string, role: OrganizationRole) {
+    return this.prisma.organizationMembership.update({
+      where: {
+        userId_organizationId: {
+          userId: memberId,
+          organizationId,
+        },
+      },
+      data: { role },
+    });
+  }
+
+  async removeMember(organizationId: string, memberId: string) {
+    const membership = await this.prisma.organizationMembership.findUnique({
+        where: {
+            userId_organizationId: {
+                userId: memberId,
+                organizationId,
+            },
+        },
+    });
+
+    if (!membership) {
+        throw new NotFoundException('Membership not found.');
+    }
+
+    if (membership.role === 'OWNER') {
+        const owners = await this.prisma.organizationMembership.count({
+            where: {
+                organizationId,
+                role: 'OWNER',
+            },
+        });
+
+        if (owners <= 1) {
+            throw new ForbiddenException('Cannot remove the last owner of the organization.');
+        }
+    }
+    
+    return this.prisma.organizationMembership.delete({
+      where: {
+        userId_organizationId: {
+          userId: memberId,
+          organizationId,
+        },
+      },
     });
   }
 }

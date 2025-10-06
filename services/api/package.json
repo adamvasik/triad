@@ -1,8 +1,8 @@
 {
-  "name": "triad-backend",
+  "name": "triad-api",
   "version": "0.0.1",
   "description": "",
-  "author": "",
+  "author": "Adam Vasik",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -47,7 +47,6 @@
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
-    "prisma": "^6.16.2",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
@@ -69,6 +68,7 @@
     "globals": "^16.0.0",
     "jest": "^30.0.0",
     "prettier": "^3.4.2",
+    "prisma": "^6.16.2",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.5",
@@ -96,3 +96,4 @@
     "testEnvironment": "node"
   }
 }
+

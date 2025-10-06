@@ -16,16 +16,23 @@ export class UserService {
     // We connect to an existing organization using its ID.
     const { password, organizationId, ...rest } = createUserDto;
 
-    return this.prisma.user.create({
-      data: {
-        ...rest,
-        passwordHash,
-        organization: {
-          connect: {
-            id: organizationId,
-          },
+    return this.prisma.$transaction(async (prisma) => {
+      const user = await prisma.user.create({
+        data: {
+          ...rest,
+          passwordHash,
         },
-      },
+      });
+
+      await prisma.organizationMembership.create({
+        data: {
+          organizationId,
+          userId: user.id,
+          role: 'MEMBER',
+        },
+      });
+
+      return user;
     });
   }
 
