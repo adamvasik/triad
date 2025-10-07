@@ -1,0 +1,69 @@
+{
+    "meta": {
+        "id": "car_v1",
+        "name": "Car Config",
+        "version": "1.0.0"
+    },
+    "assets": [
+        {
+            "id": "car_body",
+            "type": "glb",
+            "url": "https://example.com/car_body.glb",
+            "namedNodes": {
+                "body": "BodyMesh",
+                "spoiler": "SpoilerMesh"
+            }
+        }
+    ],
+    "fields": [
+        {
+            "id": "color",
+            "type": "color",
+            "label": "Body Color",
+            "default": "#ffffff"
+        },
+        {
+            "id": "showSpoiler",
+            "type": "boolean",
+            "label": "Show Spoiler",
+            "default": false
+        }
+    ],
+    "bindings": [
+        {
+            "fieldId": "color",
+            "actions": [
+                {
+                    "type": "setColor",
+                    "target": ["body"],
+                    "color": {
+                        "var": "fields.color"
+                    }
+                }
+            ]
+        },
+        {
+            "fieldId": "showSpoiler",
+            "actions": [
+                {
+                    "type": "setVisibility",
+                    "target": ["spoiler"],
+                    "value": {
+                        "var": "fields.showSpoiler"
+                    }
+                }
+            ]
+        },
+        {
+            "fieldId": "showSpoiler",
+            "when": { "==": [{ "var": "fields.showSpoiler" }, false] },
+            "actions": [
+                {
+                    "type": "setColor",
+                    "target": ["spoiler"],
+                    "color": "#000000"
+                }
+            ]
+        }
+    ]
+}

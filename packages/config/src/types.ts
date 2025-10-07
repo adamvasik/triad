@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import {
+  ConfigMetaSchema,
+  AssetRefSchema,
+  FieldSchema,
+  BindingSchema,
+  BindingActionSchema,
+  SetVisibilityActionSchema,
+  SetColorActionSchema,
+  ConfigSchema,
+  ScalarFieldSchema,
+  EnumFieldSchema,
+  BooleanFieldSchema,
+  ColorFieldSchema,
+} from './schema';
+
+// Base Types
+export type ConfigMeta = z.infer<typeof ConfigMetaSchema>;
+export type AssetRef = z.infer<typeof AssetRefSchema>;
+
+// Field Types
+export type ScalarField = z.infer<typeof ScalarFieldSchema>;
+export type EnumField = z.infer<typeof EnumFieldSchema>;
+export type BooleanField = z.infer<typeof BooleanFieldSchema>;
+export type ColorField = z.infer<typeof ColorFieldSchema>;
+export type Field = z.infer<typeof FieldSchema>;
+
+// Binding & Action Types
+export type SetVisibilityAction = z.infer<typeof SetVisibilityActionSchema>;
+export type SetColorAction = z.infer<typeof SetColorActionSchema>;
+export type BindingAction = z.infer<typeof BindingActionSchema>;
+export type Binding = z.infer<typeof BindingSchema>;
+
+// Expression Type (recursive)
+export type Expression = z.infer<typeof BindingSchema>['when'];
+
+// Top-level Config Type
+export type Config = z.infer<typeof ConfigSchema>;
