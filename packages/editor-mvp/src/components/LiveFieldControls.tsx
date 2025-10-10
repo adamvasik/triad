@@ -1,0 +1,62 @@
+import React from 'react';
+import { z } from 'zod';
+import { FieldSchema } from '@triad/config';
+
+type Field = z.infer<typeof FieldSchema>;
+
+interface LiveFieldControlsProps {
+  fields: Field[];
+  fieldValues: Record<string, any>;
+  onUpdateFieldValue: (fieldId: string, value: any) => void;
+}
+
+export const LiveFieldControls: React.FC<LiveFieldControlsProps> = ({ fields, fieldValues, onUpdateFieldValue }) => {
+  const renderControl = (field: Field) => {
+    const value = fieldValues[field.id] ?? field.default;
+    const inputId = `live-${field.id}`;
+
+    switch (field.type) {
+      case 'color':
+        return (
+          <input
+            id={inputId}
+            type="color"
+            value={value}
+            onChange={(e) => onUpdateFieldValue(field.id, e.target.value)}
+          />
+        );
+      case 'boolean':
+        return (
+          <input
+            id={inputId}
+            type="checkbox"
+            checked={!!value}
+            onChange={(e) => onUpdateFieldValue(field.id, e.target.checked)}
+          />
+        );
+      case 'enum':
+        return (
+          <select id={inputId} value={value} onChange={(e) => onUpdateFieldValue(field.id, e.target.value)}>
+            {field.options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        );
+      default:
+        return <span>Unsupported field type</span>;
+    }
+  };
+
+  return (
+    <div>
+      {fields.map((field) => (
+        <div key={field.id} style={{ marginBottom: '0.5rem' }}>
+          <label htmlFor={`live-${field.id}`} style={{ marginRight: '1rem' }}>{field.label}</label>
+          {renderControl(field)}
+        </div>
+      ))}
+    </div>
+  );
+};
