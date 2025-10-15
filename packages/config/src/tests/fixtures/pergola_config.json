@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "id": "pergola_v1",
+    "name": "Pergola",
+    "version": "1.0"
+  },
+  "assets": [
+    {
+      "id": "pergola_base",
+      "type": "glb",
+      "url": "https://example.com/pergola.glb",
+      "anchors": {
+        "anchor_left": {
+          "node": "AnchorLeft",
+          "pivot": [
+            -1.5,
+            0,
+            0
+          ]
+        },
+        "anchor_right": {
+          "node": "AnchorRight",
+          "pivot": [
+            1.5,
+            0,
+            0
+          ]
+        },
+        "anchor_bottom": {
+          "node": "AnchorBottom",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        "anchor_top": {
+          "node": "AnchorTop",
+          "pivot": [
+            0,
+            2.5,
+            0
+          ]
+        }
+      },
+      "metadata": {
+        "scaleReference": {
+          "width": 3,
+          "height": 2.5,
+          "depth": 3
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "id": "width",
+      "type": "dimension",
+      "axes": [
+        "x"
+      ],
+      "label": "Width (m)",
+      "default": 3,
+      "min": 2,
+      "max": 8
+    },
+    {
+      "id": "height",
+      "type": "dimension",
+      "axes": [
+        "y"
+      ],
+      "label": "Height (m)",
+      "default": 2.5,
+      "min": 2,
+      "max": 4
+    }
+  ],
+  "bindings": [
+    {
+      "fieldId": "width",
+      "actions": [
+        {
+          "type": "scaleByDimension",
+          "target": [
+            "frame"
+          ],
+          "baseAssetId": "pergola_base",
+          "axes": [
+            "x"
+          ],
+          "anchor": "anchor_center"
+        }
+      ]
+    },
+    {
+      "fieldId": "height",
+      "actions": [
+        {
+          "type": "scaleByDimension",
+          "target": [
+            "pillars"
+          ],
+          "baseAssetId": "pergola_base",
+          "axes": [
+            "y"
+          ],
+          "anchor": "anchor_bottom"
+        },
+        {
+          "type": "moveWithAnchor",
+          "target": [
+            "roof"
+          ],
+          "fromAnchor": "anchor_bottom",
+          "toAnchor": "anchor_top"
+        }
+      ]
+    }
+  ]
+}

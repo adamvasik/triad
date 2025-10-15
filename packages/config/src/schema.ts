@@ -24,6 +24,17 @@ export const AssetRefSchema = z.object({
   type: z.enum(['glb', 'texture']),
   url: z.string().url(),
   namedNodes: z.record(z.string()).optional(),
+  anchors: z.record(z.object({
+    node: z.string(),
+    pivot: z.tuple([z.number(), z.number(), z.number()]),
+  })).optional(),
+  metadata: z.object({
+    scaleReference: z.object({
+      width: z.number(),
+      height: z.number(),
+      depth: z.number(),
+    }).optional(),
+  }).optional(),
 });
 
 const BaseFieldSchema = z.object({
@@ -52,11 +63,23 @@ export const ColorFieldSchema = BaseFieldSchema.extend({
   default: z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Invalid hex color format"),
 });
 
+export const DimensionFieldSchema = BaseFieldSchema.extend({
+    type: z.literal('dimension'),
+    axes: z.array(z.enum(['x', 'y', 'z'])),
+    unit: z.enum(['m', 'cm']).optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    step: z.number().optional(),
+    baseAssetId: z.string().optional(),
+    default: z.number(),
+});
+
 export const FieldSchema = z.discriminatedUnion('type', [
   ScalarFieldSchema,
   EnumFieldSchema,
   BooleanFieldSchema,
   ColorFieldSchema,
+  DimensionFieldSchema,
 ]);
 
 export const SetVisibilityActionSchema = z.object({
@@ -71,9 +94,37 @@ export const SetColorActionSchema = z.object({
   color: z.union([z.string(), ExpressionSchema]),
 });
 
+export const ScaleByDimensionActionSchema = z.object({
+    type: z.literal('scaleByDimension'),
+    target: z.array(z.string()),
+    baseAssetId: z.string(),
+    axes: z.array(z.enum(['x', 'y', 'z'])),
+    anchor: z.string().optional(),
+});
+
+export const TransformActionSchema = z.object({
+    type: z.literal('transform'),
+    target: z.array(z.string()),
+    translate: ExpressionSchema.optional(),
+    rotate: ExpressionSchema.optional(),
+    scale: ExpressionSchema.optional(),
+    anchor: z.string().optional(),
+});
+
+export const MoveWithAnchorActionSchema = z.object({
+    type: z.literal('moveWithAnchor'),
+    target: z.array(z.string()),
+    fromAnchor: z.string(),
+    toAnchor: z.string(),
+    offset: ExpressionSchema.optional(),
+});
+
 export const BindingActionSchema = z.discriminatedUnion('type', [
   SetVisibilityActionSchema,
   SetColorActionSchema,
+  ScaleByDimensionActionSchema,
+  TransformActionSchema,
+  MoveWithAnchorActionSchema,
 ]);
 
 export const BindingSchema = z.object({

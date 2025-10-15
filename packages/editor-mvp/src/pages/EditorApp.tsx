@@ -5,8 +5,13 @@ import { BindingEditor } from '../components/BindingEditor';
 import { Preview3D } from '../components/Preview3D';
 import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
+import { Config } from '@triad/config';
 
-const EditorApp = () => {
+interface EditorAppProps {
+  initialConfig?: Config;
+}
+
+const EditorApp: React.FC<EditorAppProps> = ({ initialConfig }) => {
   const {
     config,
     setConfig,
@@ -20,7 +25,7 @@ const EditorApp = () => {
     updateFieldValue,
     addBinding,
     updateBinding,
-  } = useConfigState();
+  } = useConfigState(initialConfig);
 
   const renderPropertyPanel = () => {
     switch (editingType) {

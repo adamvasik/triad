@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { z } from 'zod';
-import { FieldSchema } from '@triad/config';
+import { FieldSchema, DimensionField } from '@triad/config';
+import { DimensionFieldEditor } from './DimensionFieldEditor';
 
 type Field = z.infer<typeof FieldSchema>;
 
@@ -31,10 +32,16 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ field, onUpdateField }
     const { name, value, type } = e.target;
     const isCheckbox = type === 'checkbox';
     const finalValue = isCheckbox ? (e.target as HTMLInputElement).checked : value;
-    
+
     const updatedField = { ...formData, [name]: finalValue };
     setFormData(updatedField);
     onUpdateField(field.id, { [name]: finalValue });
+  };
+
+  const handleUpdate = (updated: Partial<Field>) => {
+    const updatedData = { ...formData, ...updated };
+    setFormData(updatedData);
+    onUpdateField(field.id, updated);
   };
 
   const renderFieldInputs = () => {
@@ -92,11 +99,18 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ field, onUpdateField }
             </div>
           </>
         );
+      case 'dimension':
+        return (
+          <DimensionFieldEditor
+            field={formData as DimensionField}
+            onUpdate={handleUpdate}
+          />
+        );
       default:
         return null;
     }
   };
-  
+
   const idInputId = `${field.id}-id`;
   const labelInputId = `${field.id}-label`;
 

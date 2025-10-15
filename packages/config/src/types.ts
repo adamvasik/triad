@@ -26,8 +26,19 @@ export type ColorField = z.infer<typeof ColorFieldSchema>;
 export type Field = z.infer<typeof FieldSchema>;
 
 // Binding & Action Types
+import {
+  DimensionFieldSchema,
+  MoveWithAnchorActionSchema,
+  ScaleByDimensionActionSchema,
+  TransformActionSchema
+} from "./schema";
+
 export type SetVisibilityAction = z.infer<typeof SetVisibilityActionSchema>;
 export type SetColorAction = z.infer<typeof SetColorActionSchema>;
+export type ScaleByDimensionAction = z.infer<typeof ScaleByDimensionActionSchema>;
+export type TransformAction = z.infer<typeof TransformActionSchema>;
+export type MoveWithAnchorAction = z.infer<typeof MoveWithAnchorActionSchema>;
+export type DimensionField = z.infer<typeof DimensionFieldSchema>;
 export type BindingAction = z.infer<typeof BindingActionSchema>;
 export type Binding = z.infer<typeof BindingSchema>;
 
