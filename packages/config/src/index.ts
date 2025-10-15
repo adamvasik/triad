@@ -8,4 +8,7 @@ export * from './types';
 export * from './engine';
 
 // Export the expression evaluator
-export * from './evaluator';
+export * from './expression/evaluator';
+
+// Export the pricing engine
+export * from './pricing/pricingEngine';

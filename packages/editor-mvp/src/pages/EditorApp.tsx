@@ -5,7 +5,8 @@ import { BindingEditor } from '../components/BindingEditor';
 import { Preview3D } from '../components/Preview3D';
 import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
-import { Config, BindingEngine, SceneAdapter, MockScene } from '@triad/config';
+import { Config, BindingEngine, SceneAdapter, MockScene, PricingEngine } from '@triad/config';
+import { PricingPanel } from '../components/PricingPanel';
 
 interface EditorAppProps {
   initialConfig?: Config;
@@ -30,6 +31,7 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
 
   const engineRef = useRef<BindingEngine | null>(null);
   const localSceneAdapter = useMemo(() => sceneAdapter || new MockScene(), [sceneAdapter]);
+  const pricingEngine = useMemo(() => new PricingEngine(config), [config]);
 
   useEffect(() => {
     if (!engineRef.current) {
@@ -93,7 +95,18 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
             {renderPropertyPanel()}
         </div>
       </div>
-      <Preview3D config={config} fieldValues={fieldValues} />
+      <div>
+        <Preview3D config={config} fieldValues={fieldValues} />
+        {config.pricing && (
+          <PricingPanel
+            priceResult={pricingEngine.compute(
+              fieldValues,
+              engineRef.current?.derived || {}
+            )}
+            currency={config.pricing.currency}
+          />
+        )}
+      </div>
     </div>
   );
 };

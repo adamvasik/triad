@@ -9,6 +9,7 @@ import {
 } from '@triad/config';
 import { RepeatModuleBindingEditor } from './RepeatModuleBindingEditor';
 import { LayoutBindingEditor } from './LayoutBindingEditor';
+import { ExpressionEditor } from './ExpressionEditor';
 
 type Binding = z.infer<typeof BindingSchema>;
 type Field = z.infer<typeof FieldSchema>;
@@ -130,24 +131,18 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                             {action.type === 'setColor' && (
                                 <div>
                                     <label>Color Expression:</label>
-                                    <input
-                                        type="text"
-                                        name="color"
-                                        // @ts-ignore
-                                        value={typeof action.color === 'object' ? JSON.stringify(action.color) : action.color}
-                                        onChange={(e) => handleActionChange(e, index)}
+                                    <ExpressionEditor
+                                        initialValue={typeof action.color === 'object' ? JSON.stringify(action.color, null, 2) : action.color}
+                                        onChange={(value) => handleActionChange({ target: { name: 'color', value } } as any, index)}
                                     />
                                 </div>
                             )}
                             {action.type === 'setVisibility' && (
                                 <div>
                                     <label>Visibility Expression:</label>
-                                    <input
-                                        type="text"
-                                        name="value"
-                                        // @ts-ignore
-                                        value={typeof action.value === 'object' ? JSON.stringify(action.value) : action.value}
-                                        onChange={(e) => handleActionChange(e, index)}
+                                    <ExpressionEditor
+                                        initialValue={typeof action.value === 'object' ? JSON.stringify(action.value, null, 2) : action.value}
+                                        onChange={(value) => handleActionChange({ target: { name: 'value', value } } as any, index)}
                                     />
                                 </div>
                             )}

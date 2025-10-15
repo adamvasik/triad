@@ -9,7 +9,7 @@ import {
   RepeatModuleAction,
   ReflowLayoutAction
 } from './types';
-import { evaluate } from './evaluator';
+import { evaluate } from './expression/evaluator';
 import {
   MoveWithAnchorActionSchema,
   ScaleByDimensionActionSchema,

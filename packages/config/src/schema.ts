@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PricingRulesSchema } from './pricing/schema';
 
 // A schema for a basic literal value
 const LiteralSchema = z.union([z.string(), z.number(), z.boolean()]);
@@ -165,6 +166,6 @@ export const ConfigSchema = z.object({
   assets: z.array(AssetRefSchema),
   fields: z.array(FieldSchema),
   bindings: z.array(BindingSchema),
-  pricing: z.any().optional(),
+  pricing: PricingRulesSchema.optional(),
   ui: z.any().optional(),
 });
