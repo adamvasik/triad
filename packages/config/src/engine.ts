@@ -5,7 +5,9 @@ import {
   TransformAction,
   MoveWithAnchorAction,
   AssetRef,
-  Field
+  Field,
+  RepeatModuleAction,
+  ReflowLayoutAction
 } from './types';
 import { evaluate } from './evaluator';
 import {
@@ -15,6 +17,15 @@ import {
 } from "./schema";
 
 type Vec3 = [number, number, number];
+
+export interface SceneNode {
+    id: string;
+    visible: boolean;
+    color: string;
+    position: Vec3;
+    scale: Vec3;
+    rotation: Vec3;
+}
 
 /**
  * An adapter interface for a generic 3D scene.
@@ -35,6 +46,11 @@ export interface SceneAdapter {
   getAssetMetadata(assetId: string): AssetRef | undefined;
   getAnchorPosition(assetId: string, anchorName: string): Vec3;
   getNode(nodeId: string): any;
+  spawnInstances(prefabId: string, count: number): SceneNode[];
+  updateInstancePosition(id: string, position: Vec3): void;
+  clearInstances(prefabId: string): void;
+  setNodePosition(id: string, position: Vec3): void;
+  setParent(childId: string, parentId: string): void;
 }
 
 /**
@@ -42,16 +58,15 @@ export interface SceneAdapter {
  * It simulates a 3D scene with a simple record of nodes.
  */
 export class MockScene implements SceneAdapter {
-  nodes: Record<
-      string,
-      { visible: boolean; color: string; position: Vec3; scale: Vec3, rotation: Vec3 }
-      > = {};
+  nodes: Record<string, SceneNode> = {};
   assets: Record<string, AssetRef> = {};
+  private instances: Record<string, string[]> = {};
 
   constructor(nodeIds: string[] = [], assets: AssetRef[] = []) {
     for (const id of nodeIds) {
       // Initialize nodes with default values
       this.nodes[id] = {
+        id,
         visible: true,
         color: '#ffffff',
         position: [0, 0, 0],
@@ -143,6 +158,57 @@ export class MockScene implements SceneAdapter {
   getNode(nodeId: string) {
     return this.nodes[nodeId];
   }
+
+  spawnInstances(prefabId: string, count: number): SceneNode[] {
+    this.clearInstances(prefabId);
+    const newInstances: SceneNode[] = [];
+    for (let i = 0; i < count; i++) {
+        const id = `${prefabId}_${i}`;
+        const node = {
+            id,
+            visible: true,
+            color: '#ffffff',
+            position: [0, 0, 0] as Vec3,
+            scale: [1, 1, 1] as Vec3,
+            rotation: [0, 0, 0] as Vec3,
+        };
+        this.nodes[id] = node;
+        newInstances.push(node);
+        if (!this.instances[prefabId]) {
+            this.instances[prefabId] = [];
+        }
+        this.instances[prefabId].push(id);
+    }
+    return newInstances;
+  }
+
+    updateInstancePosition(id: string, position: Vec3): void {
+        if (this.nodes[id]) {
+            this.nodes[id].position = position;
+        }
+    }
+
+    clearInstances(prefabId: string): void {
+        const instanceIds = this.instances[prefabId] || [];
+        for (const id of instanceIds) {
+            delete this.nodes[id];
+        }
+        delete this.instances[prefabId];
+    }
+
+    setNodePosition(id: string, position: Vec3): void {
+        if (this.nodes[id]) {
+            this.nodes[id].position = position;
+        }
+    }
+
+    setParent(childId: string, parentId: string): void {
+        // In a real implementation, this would modify the scene graph.
+        // For the mock, we can just record the parent-child relationship.
+        if (this.nodes[childId] && this.nodes[parentId]) {
+            (this.nodes[childId] as any).parent = parentId;
+        }
+    }
 }
 
 /**
@@ -151,6 +217,7 @@ export class MockScene implements SceneAdapter {
  */
 export class BindingEngine {
   public fields: Record<string, any> = {};
+  public derived: Record<string, any> = {};
 
   constructor(public config: Config, public scene: SceneAdapter) {
     this.initializeDefaultFieldValues();
@@ -216,6 +283,12 @@ export class BindingEngine {
       case 'moveWithAnchor':
         this.handleMoveWithAnchor(action as MoveWithAnchorAction);
         break;
+      case 'repeatModule':
+        this.handleRepeatModule(action as RepeatModuleAction, fieldId);
+        break;
+      case 'reflowLayout':
+        this.handleReflowLayout(action as ReflowLayoutAction);
+        break;
       default:
         // In a real application, you might want better error handling here.
         console.warn(`Unsupported action type: ${(action as any).type}`);
@@ -223,7 +296,111 @@ export class BindingEngine {
     }
   }
 
-  private handleScaleByDimension(action: ScaleByDimensionAction, fieldId: string) {
+  private handleReflowLayout(action: ReflowLayoutAction) {
+    const { target, layoutMode, spacing: spacingOrExpr, footprintExpr } = action;
+
+    if (layoutMode === 'linear') {
+        const spacing = this.resolve(spacingOrExpr || 0.2) as number;
+        const totalWidth = (target.length - 1) * spacing;
+        const startOffset = -totalWidth / 2;
+
+        for (let i = 0; i < target.length; i++) {
+            const targetId = target[i];
+            const node = this.scene.getNode(targetId);
+            if (node) {
+                const newPosition: Vec3 = [startOffset + i * spacing, 0, 0];
+                this.scene.setNodePosition(targetId, newPosition);
+            }
+        }
+    } else if (layoutMode === 'corners' && footprintExpr) {
+        const footprint = {
+            x: this.resolve(footprintExpr.x) as number,
+            y: this.resolve(footprintExpr.y) as number,
+            z: this.resolve(footprintExpr.z) as number,
+        };
+        const halfX = footprint.x / 2;
+        const halfZ = footprint.z / 2;
+        const corners: Vec3[] = [
+            [-halfX, 0, -halfZ],
+            [halfX, 0, -halfZ],
+            [-halfX, 0, halfZ],
+            [halfX, 0, halfZ],
+        ];
+
+        for (let i = 0; i < target.length; i++) {
+            this.scene.setNodePosition(target[i], corners[i % 4]);
+        }
+    } else if (layoutMode === 'grid' && footprintExpr) {
+        const footprint = {
+            x: this.resolve(footprintExpr.x) as number,
+            z: this.resolve(footprintExpr.z) as number,
+        };
+        const spacing = this.resolve(spacingOrExpr || 1) as number;
+        const cols = Math.floor(footprint.x / spacing);
+        const rows = Math.floor(footprint.z / spacing);
+        let targetIndex = 0;
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (targetIndex < target.length) {
+                    const x = -footprint.x / 2 + spacing / 2 + c * spacing;
+                    const z = -footprint.z / 2 + spacing / 2 + r * spacing;
+                    this.scene.setNodePosition(target[targetIndex], [x, 0, z]);
+                    targetIndex++;
+                }
+            }
+        }
+    }
+  }
+
+  private handleRepeatModule(action: RepeatModuleAction, fieldId: string) {
+    const { prefabId, axis, mode = 'fit', moduleLength = 0.2, spacing: initialSpacing = 0, countExpr, offsetExpr, resultKey } = action;
+    const fieldValue = this.fields[fieldId] as number;
+
+    let count = 0;
+    let spacing = initialSpacing;
+
+    if (countExpr) {
+        count = this.resolve(countExpr);
+    } else {
+        if (mode === 'fixed' && (moduleLength + spacing) > 0) {
+            count = Math.floor(fieldValue / (moduleLength + spacing));
+        } else {
+            count = Math.floor(fieldValue / moduleLength);
+        }
+    }
+    
+    if (mode === 'fit' && count > 1) {
+        spacing = (fieldValue - (count * moduleLength)) / (count - 1);
+    }
+
+    if (resultKey) {
+        this.derived[resultKey] = count;
+    }
+
+    const instances = this.scene.spawnInstances(prefabId, count);
+    
+    let baseStartOffset = 0;
+    if (mode === 'fit') {
+        baseStartOffset = -fieldValue / 2 + moduleLength / 2;
+    } else { // mode === 'fixed'
+        const totalSize = count * moduleLength + (count - 1) * spacing;
+        baseStartOffset = -totalSize / 2 + moduleLength / 2;
+    }
+
+    const offset = offsetExpr ? this.resolve(offsetExpr) : 0;
+    const startOffset = baseStartOffset + offset;
+
+    for (let i = 0; i < instances.length; i++) {
+        const instance = instances[i];
+        const position = [0, 0, 0] as Vec3;
+        position[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = startOffset + i * (moduleLength + spacing);
+        this.scene.updateInstancePosition(instance.id, position);
+        this.scene.setParent(instance.id, action.targetContainer);
+    }
+  }
+
+  private handleScaleByDimension(action: ScaleByDimensionAction, fieldId:string) {
     const base = this.scene.getAssetMetadata(action.baseAssetId);
     if (!base) return;
 

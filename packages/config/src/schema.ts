@@ -119,12 +119,39 @@ export const MoveWithAnchorActionSchema = z.object({
     offset: ExpressionSchema.optional(),
 });
 
+export const RepeatModuleActionSchema = z.object({
+    type: z.literal('repeatModule'),
+    prefabId: z.string(),
+    targetContainer: z.string(),
+    axis: z.enum(['x', 'y', 'z']),
+    mode: z.enum(['fixed', 'fit']).optional(),
+    moduleLength: z.number().optional(),
+    spacing: z.number().optional(),
+    countExpr: ExpressionSchema.optional(),
+    offsetExpr: ExpressionSchema.optional(),
+    resultKey: z.string().optional(),
+});
+
+export const ReflowLayoutActionSchema = z.object({
+    type: z.literal('reflowLayout'),
+    target: z.array(z.string()),
+    layoutMode: z.enum(['linear', 'grid', 'corners']),
+    spacing: z.union([z.number(), ExpressionSchema]).optional(),
+    footprintExpr: z.object({
+        x: ExpressionSchema.optional(),
+        y: ExpressionSchema.optional(),
+        z: ExpressionSchema.optional(),
+    }).optional(),
+});
+
 export const BindingActionSchema = z.discriminatedUnion('type', [
   SetVisibilityActionSchema,
   SetColorActionSchema,
   ScaleByDimensionActionSchema,
   TransformActionSchema,
   MoveWithAnchorActionSchema,
+  RepeatModuleActionSchema,
+  ReflowLayoutActionSchema,
 ]);
 
 export const BindingSchema = z.object({

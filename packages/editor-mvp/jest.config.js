@@ -5,7 +5,7 @@ module.exports = {
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
     '^@triad/config$': '<rootDir>/../config/src/index.ts',
   },
-  setupFilesAfterEnv: ['<rootDir>/src/tests/setupTests.ts'],
+  setupFilesAfterEnv: ['<rootDir>/src/tests/setupTests.ts', './jest.setup.js'],
   transform: {
     '^.+\\.(ts|tsx)$': [
       'ts-jest',

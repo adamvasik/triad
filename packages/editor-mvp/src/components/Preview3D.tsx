@@ -73,37 +73,6 @@ class R3fSceneAdapter implements SceneAdapter {
   }
 }
 
-interface EngineManagerProps {
-  config: Config;
-  fieldValues: Record<string, any>;
-}
-
-const EngineManager: React.FC<EngineManagerProps> = ({ config, fieldValues }) => {
-  const { scene } = useThree();
-  const engineRef = useRef<BindingEngine | null>(null);
-  const sceneAdapter = useMemo(() => new R3fSceneAdapter(scene, config), [scene, config]);
-
-  // Initialize engine and update its config
-  useEffect(() => {
-    if (!engineRef.current) {
-      engineRef.current = new BindingEngine(config, sceneAdapter);
-    } else {
-      engineRef.current.config = config;
-    }
-  }, [config, sceneAdapter]);
-
-  // Update engine state when live field values change
-  useEffect(() => {
-    if (engineRef.current) {
-      for (const [fieldId, value] of Object.entries(fieldValues)) {
-        engineRef.current.updateField(fieldId, value);
-      }
-    }
-  }, [fieldValues]);
-
-  return null;
-};
-
 const MockScene = () => {
   return (
     <>
@@ -135,7 +104,6 @@ export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues }) => 
         <ambientLight intensity={0.5} />
         <pointLight position={[10, 10, 10]} />
         <MockScene />
-        <EngineManager config={config} fieldValues={fieldValues} />
       </Canvas>
     </div>
   );

@@ -4,7 +4,11 @@ import {
     BindingSchema,
     FieldSchema,
     ScaleByDimensionAction,
+    RepeatModuleAction,
+    ReflowLayoutAction,
 } from '@triad/config';
+import { RepeatModuleBindingEditor } from './RepeatModuleBindingEditor';
+import { LayoutBindingEditor } from './LayoutBindingEditor';
 
 type Binding = z.infer<typeof BindingSchema>;
 type Field = z.infer<typeof FieldSchema>;
@@ -37,9 +41,15 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
 
         const { name, value } = e.target;
         const updatedActions = [...formData.actions];
-        const actionToUpdate = { ...updatedActions[actionIndex], [name]: value };
 
-        if (name === 'target') {
+        let actionToUpdate;
+        if (typeof value === 'object' && value !== null) {
+            actionToUpdate = { ...updatedActions[actionIndex], ...value };
+        } else {
+            actionToUpdate = { ...updatedActions[actionIndex], [name]: value };
+        }
+
+        if (name === 'target' && typeof value === 'string') {
             actionToUpdate.target = value.split(',').map(s => s.trim());
         }
 
@@ -48,6 +58,17 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
         setFormData(updatedBinding);
         onUpdateBinding(binding.fieldId, { actions: updatedActions });
     };
+
+    const handleSubActionChange = (updatedAction: any, actionIndex: number) => {
+        if (!formData?.actions) return;
+
+        const updatedActions = [...formData.actions];
+        updatedActions[actionIndex] = updatedAction;
+
+        const updatedBinding = { ...formData, actions: updatedActions };
+        setFormData(updatedBinding);
+        onUpdateBinding(binding!.fieldId, { actions: updatedActions });
+    }
 
     const handleAxisChange = (axis: 'x' | 'y' | 'z', actionIndex: number) => {
         if (!formData?.actions) return;
@@ -92,6 +113,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                     <option value="scaleByDimension">Scale by Dimension</option>
                                     <option value="transform">Transform</option>
                                     <option value="moveWithAnchor">Move with Anchor</option>
+                                    <option value="repeatModule">Repeat Module</option>
+                                    <option value="reflowLayout">Reflow Layout</option>
                                 </select>
                             </div>
                             <div>
@@ -235,6 +258,18 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         />
                                     </div>
                                 </>
+                            )}
+                            {action.type === 'repeatModule' && (
+                                <RepeatModuleBindingEditor
+                                    action={action as RepeatModuleAction}
+                                    onActionChange={(updatedAction) => handleSubActionChange(updatedAction, index)}
+                                />
+                            )}
+                            {action.type === 'reflowLayout' && (
+                                <LayoutBindingEditor
+                                    action={action as ReflowLayoutAction}
+                                    onActionChange={(updatedAction) => handleSubActionChange(updatedAction, index)}
+                                />
                             )}
                         </div>
                     )

@@ -1,17 +1,18 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { FieldEditor } from '../components/FieldEditor';
 import { BindingEditor } from '../components/BindingEditor';
 import { Preview3D } from '../components/Preview3D';
 import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
-import { Config } from '@triad/config';
+import { Config, BindingEngine, SceneAdapter, MockScene } from '@triad/config';
 
 interface EditorAppProps {
   initialConfig?: Config;
+  sceneAdapter?: SceneAdapter;
 }
 
-const EditorApp: React.FC<EditorAppProps> = ({ initialConfig }) => {
+const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) => {
   const {
     config,
     setConfig,
@@ -26,6 +27,27 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig }) => {
     addBinding,
     updateBinding,
   } = useConfigState(initialConfig);
+
+  const engineRef = useRef<BindingEngine | null>(null);
+  const localSceneAdapter = useMemo(() => sceneAdapter || new MockScene(), [sceneAdapter]);
+
+  useEffect(() => {
+    if (!engineRef.current) {
+      engineRef.current = new BindingEngine(config, localSceneAdapter);
+    } else {
+      engineRef.current.config = config;
+    }
+  }, [config, localSceneAdapter]);
+
+  useEffect(() => {
+    if (engineRef.current) {
+      for (const [fieldId, value] of Object.entries(fieldValues)) {
+        if (engineRef.current.fields[fieldId] !== value) {
+          engineRef.current.updateField(fieldId, value);
+        }
+      }
+    }
+  }, [fieldValues, config]);
 
   const renderPropertyPanel = () => {
     switch (editingType) {
