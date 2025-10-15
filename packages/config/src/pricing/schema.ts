@@ -16,7 +16,9 @@ export const OptionFixedPricingRuleSchema = z.object({
 
 export const FormulaPricingRuleSchema = z.object({
   type: z.literal('formula'),
-  expression: ExpressionSchema,
+  expression: z.lazy(() => {
+    return ExpressionSchema;
+  }),
   rate_cents: z.number().optional(),
   label: z.string().optional(),
 });
