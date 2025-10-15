@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@triad/config': path.resolve(__dirname, '../../config/src'),
+      '@triad/config': path.resolve(__dirname, '../config/src'),
     },
   },
 });
