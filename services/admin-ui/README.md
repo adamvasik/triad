@@ -71,3 +71,22 @@ export default defineConfig([
   },
 ])
 ```
+
+## Authentication
+
+This application uses a token-based authentication system with an in-memory access token and an `httpOnly` refresh token cookie.
+
+### Flow
+
+1.  **Sign-in/Sign-up**: The user provides credentials, and the application sends them to the API.
+2.  **Token Issuance**: The API returns an access token and sets a secure, `httpOnly` refresh token cookie.
+3.  **In-Memory Storage**: The access token is stored in memory in the `apiClient`. It is never stored in `localStorage` or `sessionStorage`.
+4.  **Authenticated Requests**: The `apiClient` automatically injects the access token into the `Authorization` header for all outgoing requests.
+5.  **Token Refresh**: If a request returns a 401 Unauthorized error, the `apiClient` automatically attempts to refresh the access token by sending the refresh token cookie to a dedicated endpoint.
+6.  **Single-Flight Refresh**: If multiple requests fail simultaneously, only one refresh request is sent. All other failed requests are queued and retried after a new access token is obtained.
+7.  **Session Restoration**: On application load, the application attempts to restore the session by calling the refresh endpoint.
+8.  **Sign-out**: When the user signs out, the in-memory access token is cleared. The server is responsible for invalidating the refresh token.
+
+### Local Testing
+
+To test the authentication flow locally, you will need to have the corresponding backend service running, which handles token issuance and refresh. Ensure that the `API_BASE_URL` in `src/api/apiClient.ts` points to the correct backend endpoint.
