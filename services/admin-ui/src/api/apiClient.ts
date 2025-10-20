@@ -1,15 +1,10 @@
 import axios from 'axios';
-import type { RefreshResponse } from '../types/auth';
 
-const API_BASE_URL = '/api'; // Using a relative URL
+const API_BASE_URL = '/api';
 
 let accessToken: string | null = null;
 let isRefreshing = false;
-interface FailedQueueItem {
-  resolve: (value?: any) => void;
-  reject: (error?: any) => void;
-}
-let failedQueue: FailedQueueItem[] = [];
+let failedQueue: any[] = [];
 
 const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue.forEach(prom => {
@@ -23,15 +18,23 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
+const getCsrfToken = () => {
+  const csrfCookie = document.cookie.split('; ').find(row => row.startsWith('csrfToken='));
+  return csrfCookie ? csrfCookie.split('=')[1] : '';
+};
+
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true, // Important for sending the httpOnly refresh cookie
+  withCredentials: true,
 });
 
 apiClient.interceptors.request.use(
   (config) => {
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+    if (config.url === '/auth/refresh' || config.url === '/auth/logout') {
+      config.headers['x-csrf-token'] = getCsrfToken();
     }
     return config;
   },
@@ -65,17 +68,16 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const { data } = await axios.post<RefreshResponse>(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true });
-        const newAccessToken = data.tokens.accessToken;
+        const { data } = await apiClient.post('/auth/refresh');
+        const newAccessToken = data.accessToken;
         setAccessToken(newAccessToken);
         processQueue(null, newAccessToken);
         originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError as Error, null);
-        // In a real app, you'd likely want to trigger a logout here
-        console.error('Session refresh failed', refreshError);
-        accessToken = null;
+        setAccessToken(null);
+        // This will be caught by the calling function, which should handle the logout
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

@@ -1,35 +1,37 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useNavigate, useLocation } from 'react-router-dom';
 
-const SignIn = () => {
+const SignIn: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const from = location.state?.from?.pathname || '/';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
       await signIn({ email, password });
-      navigate('/dashboard');
-    } catch (err) {
-      setError('Failed to sign in. Please check your credentials.');
-      console.error(err);
+      navigate(from, { replace: true });
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to sign in. Please check your credentials.');
     }
   };
 
   return (
     <div>
-      <h1>Sign In</h1>
+      <h2>Sign In</h2>
       <form onSubmit={handleSubmit}>
         <div>
           <label htmlFor="email">Email</label>
           <input
-            type="email"
             id="email"
+            type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -38,15 +40,15 @@ const SignIn = () => {
         <div>
           <label htmlFor="password">Password</label>
           <input
-            type="password"
             id="password"
+            type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
         </div>
-        <button type="submit">Sign In</button>
         {error && <p style={{ color: 'red' }}>{error}</p>}
+        <button type="submit">Sign In</button>
       </form>
     </div>
   );

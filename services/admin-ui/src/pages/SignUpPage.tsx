@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
-const SignUp = () => {
-  const [name, setName] = useState('');
+const SignUp: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
   const { signUp } = useAuth();
   const navigate = useNavigate();
@@ -14,33 +15,40 @@ const SignUp = () => {
     e.preventDefault();
     setError('');
     try {
-      await signUp({ name, email, password });
-      navigate('/dashboard');
-    } catch (err) {
-      setError('Failed to sign up. Please try again.');
-      console.error(err);
+      await signUp({ email, password, firstName, lastName });
+      navigate('/signin');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to sign up. Please try again.');
     }
   };
 
   return (
     <div>
-      <h1>Sign Up</h1>
+      <h2>Sign Up</h2>
       <form onSubmit={handleSubmit}>
         <div>
-          <label htmlFor="name">Name</label>
+          <label htmlFor="firstName">First Name</label>
           <input
+            id="firstName"
             type="text"
-            id="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="lastName">Last Name</label>
+          <input
+            id="lastName"
+            type="text"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
           />
         </div>
         <div>
           <label htmlFor="email">Email</label>
           <input
-            type="email"
             id="email"
+            type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -49,15 +57,15 @@ const SignUp = () => {
         <div>
           <label htmlFor="password">Password</label>
           <input
-            type="password"
             id="password"
+            type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
         </div>
-        <button type="submit">Sign Up</button>
         {error && <p style={{ color: 'red' }}>{error}</p>}
+        <button type="submit">Sign Up</button>
       </form>
     </div>
   );

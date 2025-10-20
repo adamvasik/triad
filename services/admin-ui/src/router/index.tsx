@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router-dom";
+import ProtectedRoute from "../auth/ProtectedRoute";
 import HomePage from "../pages/HomePage";
 import SignInPage from "../pages/SignInPage";
 import SignUpPage from "../pages/SignUpPage";
@@ -26,7 +27,7 @@ const router = createBrowserRouter([
     element: <SignUpPage />,
   },
   {
-    element: <AuthLayout />,
+    element: <ProtectedRoute><AuthLayout /></ProtectedRoute>,
     children: [
       {
         path: "/dashboard",
@@ -69,3 +70,4 @@ const router = createBrowserRouter([
 ]);
 
 export default router;
+

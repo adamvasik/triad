@@ -96,3 +96,13 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+---
+
+## Authentication Endpoints
+
+- `POST /auth/signup` - Registers a new user.
+- `POST /auth/login` - Logs in a user and returns an access token and refresh token cookie.
+- `POST /auth/refresh` - Refreshes the access token using the refresh token cookie.
+- `POST /auth/logout` - Logs out the user and invalidates their session.
+- `GET /auth/me` - Retrieves the currently authenticated user's profile.

@@ -35,6 +35,8 @@ describe('UserController (e2e)', () => {
     organization = await prisma.organization.create({
       data: {
         name: 'Test Organization',
+        plan: 'TRIAL',
+        status: 'IN_TRIAL',
       },
     });
   });

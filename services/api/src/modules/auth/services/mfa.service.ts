@@ -4,7 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { User } from '@prisma/client';
 import { authenticator } from 'otplib';
 import { toDataURL } from 'qrcode';
-import { encrypt, decrypt } from '@saas/utils/encryption';
+import { encrypt, decrypt } from '@triad/utils/encryption';
 
 @Injectable()
 export class MfaService {

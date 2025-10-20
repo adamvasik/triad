@@ -1,7 +1,7 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { JobQueue } from '../queues/job.queue';
-import { generateUUID } from '@saas/utils/crypto';
+import { generateUUID } from '@triad/utils/crypto';
 
 @Controller('assets')
 export class AssetsController {

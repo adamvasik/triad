@@ -21,7 +21,7 @@ import { MfaService } from './services/mfa.service';
 import { ApiKeyService } from './services/apiKey.service';
 import { LoginDto, SignUpDto } from './dto/auth.dto';
 import { MfaConfirmationDto, MfaVerifyDto } from './dto/mfa.dto';
-import { makeToken } from '@saas/utils/crypto';
+import { makeToken } from '@triad/utils/crypto';
 import { CreateApiKeyDto } from './dto/api-key.dto';
 import {
   RequestPasswordResetDto,
@@ -138,6 +138,20 @@ export class AuthController {
     };
   }
   
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  @HttpCode(HttpStatus.OK)
+  async getMe(@GetUser() user: User) {
+    // The GetUser decorator extracts the user object from the validated JWT payload.
+    // We can add more logic here to omit sensitive fields if necessary.
+    // For now, we return the user object as is.
+    // Sensitive data like password hash is already excluded by Prisma select statements in the service.
+    return {
+      success: true,
+      user,
+    };
+  }
+
   @Post('logout')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
@@ -157,7 +171,7 @@ export class AuthController {
     if (refreshToken) {
       await this.authService.logout(refreshToken);
     }
-    response.clearCookie('refreshToken', this._getRefreshTokenCookieOptions());
+    response.cookie('refreshToken', '', { ...this._getRefreshTokenCookieOptions(), maxAge: 0 });
     response.clearCookie('csrfToken', this._getCsrfCookieOptions());
     return { success: true };
   }

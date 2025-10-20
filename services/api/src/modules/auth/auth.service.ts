@@ -161,14 +161,15 @@ export class AuthService {
 
     // 3. If rotation succeeds, issue a new access token.
     const { newDbToken, newRawToken } = rotationResult;
-    const accessToken = await this._createAccessToken(newDbToken.userId, newDbToken.sessionId!);
+    const session = await this.prisma.session.create({
+      data: {
+        userId: newDbToken.userId,
+        ip,
+      },
+    });
+    const newAccessToken = await this._createAccessToken(newDbToken.userId, session.id);
     return {
-      accessToken: accessToken,
-      newRefreshToken: newRawToken,
-    };
-
-    return {
-      accessToken,
+      accessToken: newAccessToken,
       newRefreshToken: newRawToken,
     };
   }

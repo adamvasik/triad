@@ -12,13 +12,19 @@ describe('OrganizationController (e2e)', () => {
   let prisma: PrismaService;
   let authService: AuthService;
 
-  const createAuthenticatedUser = async (email: string, password = 'password123') => {
+  const createAuthenticatedUser = async (email: string, orgId: string, password = 'password123') => {
     const passwordHash = await argon2.hash(password);
     const user = await prisma.user.create({
       data: {
         email,
         passwordHash,
         emailVerified: new Date(),
+        memberships: {
+          create: {
+            organizationId: orgId,
+            role: 'OWNER',
+          },
+        },
       },
     });
 
@@ -56,16 +62,14 @@ describe('OrganizationController (e2e)', () => {
     let organization: Organization;
 
     beforeEach(async () => {
-      const { user, accessToken } = await createAuthenticatedUser('owner@example.com');
+      const org = await prisma.organization.create({
+        data: { name: 'Owner Corp', plan: 'TRIAL', status: 'IN_TRIAL' },
+      });
+      organization = org;
+
+      const { user, accessToken } = await createAuthenticatedUser('owner@example.com', organization.id);
       owner = user;
       ownerToken = accessToken;
-
-      const res = await request(app.getHttpServer())
-        .post('/org')
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ name: 'Owner Corp' });
-      
-      organization = res.body;
     });
 
     afterEach(async () => {
@@ -114,7 +118,10 @@ describe('OrganizationController (e2e)', () => {
     });
 
     it('GET /org/:id - should return 403 if user is not a member', async () => {
-        const { accessToken: outsiderToken } = await createAuthenticatedUser('outsider@example.com');
+        const otherOrg = await prisma.organization.create({
+          data: { name: 'Other Corp', plan: 'TRIAL', status: 'IN_TRIAL' },
+        });
+        const { accessToken: outsiderToken } = await createAuthenticatedUser('outsider@example.com', otherOrg.id);
         await request(app.getHttpServer())
             .get(`/org/${organization.id}`)
             .set('Authorization', `Bearer ${outsiderToken}`)
@@ -125,21 +132,22 @@ describe('OrganizationController (e2e)', () => {
         let member: User;
 
         beforeEach(async () => {
-            const { user } = await createAuthenticatedUser('member@example.com');
+            const { user } = await createAuthenticatedUser('member@example.com', organization.id);
             member = user;
         });
 
         it('POST /org/:id/members - should add a member to an organization', async () => {
+            const anotherUser = await prisma.user.create({ data: { email: 'another@example.com' } });
             await request(app.getHttpServer())
                 .post(`/org/${organization.id}/members`)
                 .set('Authorization', `Bearer ${ownerToken}`)
-                .send({ email: member.email, userId: member.id, role: OrganizationRole.MEMBER })
+                .send({ email: anotherUser.email, userId: anotherUser.id, role: OrganizationRole.MEMBER })
                 .expect(201);
 
             const membership = await prisma.organizationMembership.findFirst({
                 where: {
                     organizationId: organization.id,
-                    userId: member.id,
+                    userId: anotherUser.id,
                 },
             });
             expect(membership).toBeDefined();
@@ -147,32 +155,16 @@ describe('OrganizationController (e2e)', () => {
         });
 
         it('GET /org/:id/members - should list members of an organization', async () => {
-            await prisma.organizationMembership.create({
-                data: {
-                    organizationId: organization.id,
-                    userId: member.id,
-                    role: OrganizationRole.MEMBER,
-                },
-            });
-
             const res = await request(app.getHttpServer())
                 .get(`/org/${organization.id}/members`)
                 .set('Authorization', `Bearer ${ownerToken}`)
                 .expect(200);
 
             expect(res.body).toBeInstanceOf(Array);
-            expect(res.body.length).toBe(2); // Owner and new member
+            expect(res.body.length).toBe(2); // Owner and member from beforeEach
         });
 
         it('PATCH /org/:id/members/:memberId - should update a member role', async () => {
-            await prisma.organizationMembership.create({
-                data: {
-                    organizationId: organization.id,
-                    userId: member.id,
-                    role: OrganizationRole.MEMBER,
-                },
-            });
-
             await request(app.getHttpServer())
                 .patch(`/org/${organization.id}/members/${member.id}`)
                 .set('Authorization', `Bearer ${ownerToken}`)
@@ -189,14 +181,6 @@ describe('OrganizationController (e2e)', () => {
         });
 
         it('DELETE /org/:id/members/:memberId - should remove a member from an organization', async () => {
-            await prisma.organizationMembership.create({
-                data: {
-                    organizationId: organization.id,
-                    userId: member.id,
-                    role: OrganizationRole.MEMBER,
-                },
-            });
-
             await request(app.getHttpServer())
                 .delete(`/org/${organization.id}/members/${member.id}`)
                 .set('Authorization', `Bearer ${ownerToken}`)
@@ -212,19 +196,13 @@ describe('OrganizationController (e2e)', () => {
         });
 
         it('POST /org/:id/members - should return 403 if a non-admin tries to add a member', async () => {
-            const { user: nonAdmin, accessToken: nonAdminToken } = await createAuthenticatedUser('nonadmin@example.com');
-            await prisma.organizationMembership.create({
-                data: {
-                    organizationId: organization.id,
-                    userId: nonAdmin.id,
-                    role: OrganizationRole.MEMBER,
-                },
-            });
+            const { accessToken: nonAdminToken } = await createAuthenticatedUser('nonadmin@example.com', organization.id);
+            const { user: anotherUser } = await createAuthenticatedUser('another@example.com', organization.id);
 
             await request(app.getHttpServer())
                 .post(`/org/${organization.id}/members`)
                 .set('Authorization', `Bearer ${nonAdminToken}`)
-                .send({ userId: 'some-other-user-id', role: OrganizationRole.MEMBER })
+                .send({ userId: anotherUser.id, role: OrganizationRole.MEMBER })
                 .expect(403);
         });
 

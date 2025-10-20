@@ -89,4 +89,20 @@ This application uses a token-based authentication system with an in-memory acce
 
 ### Local Testing
 
-To test the authentication flow locally, you will need to have the corresponding backend service running, which handles token issuance and refresh. Ensure that the `API_BASE_URL` in `src/api/apiClient.ts` points to the correct backend endpoint.
+To test the authentication flow locally, you will need to have the corresponding backend service and the PostgreSQL database running.
+
+1.  **Start the database:**
+    ```bash
+    docker compose -f ../../infra/docker-compose.yml up -d postgres
+    ```
+
+2.  **Start the backend API:**
+    ```bash
+    cd ../api
+    npm run start:dev
+    ```
+
+3.  **Start the admin UI:**
+    ```bash
+    npm run dev
+    ```

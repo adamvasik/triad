@@ -14,8 +14,8 @@
     "sourceMap": true,
     "outDir": "./dist",
     "paths": {
-      "@saas/utils": ["../../packages/utils/dist"],
-      "@saas/utils/*": ["../../packages/utils/dist/*"]
+      "@triad/utils": ["../../packages/utils/src"],
+      "@triad/utils/*": ["../../packages/utils/src/*"]
     },
     "incremental": true,
     "skipLibCheck": true,
@@ -26,3 +26,4 @@
     "noFallthroughCasesInSwitch": false
   }
 }
+

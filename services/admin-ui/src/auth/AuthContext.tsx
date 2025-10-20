@@ -1,48 +1,66 @@
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import apiClient, { setAccessToken } from '../api/apiClient';
-import { User, AuthContextType, SignInResponse, SignUpResponse, RefreshResponse } from '../types/auth';
+import { User, AuthContextType } from '../types/auth';
+import { useNavigate } from 'react-router-dom';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  const handleAuthSuccess = (userData: User, accessToken: string) => {
+    setUser(userData);
+    setAccessToken(accessToken);
+  };
+
+  const handleAuthFailure = () => {
+    setUser(null);
+    setAccessToken(null);
+  };
+
+  const restoreSession = async () => {
+    setLoading(true);
+    try {
+      const { data: refreshData } = await apiClient.post('/auth/refresh');
+      if (refreshData.accessToken) {
+        setAccessToken(refreshData.accessToken);
+        const { data: meData } = await apiClient.get('/auth/me');
+        handleAuthSuccess(meData.user, refreshData.accessToken);
+      } else {
+        handleAuthFailure();
+      }
+    } catch (error) {
+      handleAuthFailure();
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const restoreSession = async () => {
-      try {
-        const { data } = await apiClient.post<RefreshResponse>('/auth/refresh');
-        setUser(data.user);
-        setAccessToken(data.tokens.accessToken);
-      } catch (error) {
-        console.log('No active session to restore.');
-        setUser(null);
-        setAccessToken(null);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     restoreSession();
   }, []);
 
   const signIn = async (credentials: any) => {
-    const { data } = await apiClient.post<SignInResponse>('/auth/signin', credentials);
-    setUser(data.user);
-    setAccessToken(data.tokens.accessToken);
+    const { data } = await apiClient.post('/auth/login', credentials);
+    handleAuthSuccess(data.user, data.accessToken);
   };
 
   const signUp = async (details: any) => {
-    const { data } = await apiClient.post<SignUpResponse>('/auth/signup', details);
-    setUser(data.user);
-    setAccessToken(data.tokens.accessToken);
+    await apiClient.post('/auth/signup', details);
+    // After sign up, let the user sign in
   };
 
-  const signOut = () => {
-    // In a real app, you would also call a '/auth/signout' endpoint
-    // to invalidate the refresh token on the server.
-    setUser(null);
-    setAccessToken(null);
+  const signOut = async () => {
+    try {
+      await apiClient.post('/auth/logout');
+    } catch (error) {
+      console.error('Logout failed', error);
+    } finally {
+      handleAuthFailure();
+      navigate('/signin');
+    }
   };
 
   const value = {
@@ -51,6 +69,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     signIn,
     signUp,
     signOut,
+    restoreSession,
     loading,
   };
 

@@ -20,6 +20,15 @@ export class TokensService {
     sessionId: string,
     ip?: string,
   ): Promise<{ rawToken: string; dbToken: RefreshToken }> {
+    return this._createRefreshTokenInTx(this.prisma, userId, sessionId, ip);
+  }
+
+  private async _createRefreshTokenInTx(
+    prisma: Omit<PrismaService, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+    userId: string,
+    sessionId: string,
+    ip?: string,
+  ): Promise<{ rawToken: string; dbToken: RefreshToken }> {
     const rawToken = makeToken();
     const tokenHash = hashToken(rawToken);
 
@@ -28,7 +37,7 @@ export class TokensService {
       10,
     );
 
-    const dbToken = await this.prisma.refreshToken.create({
+    const dbToken = await prisma.refreshToken.create({
       data: {
         userId,
         sessionId,
@@ -82,7 +91,8 @@ export class TokensService {
 
       // 3. Create a new token.
       const { rawToken: newRawToken, dbToken: newDbToken } =
-        await this.createRefreshToken(
+        await this._createRefreshTokenInTx(
+          tx,
           oldDbToken.userId,
           oldDbToken.sessionId,
           ip,

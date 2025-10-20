@@ -11,6 +11,9 @@
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "moduleNameMapper": {
-    "^@saas/utils(.*)$": "<rootDir>/../../../packages/utils/dist$1"
-  }
+    "^@triad/utils(.*)$": "<rootDir>/../../../packages/utils/dist$1"
+  },
+  "transformIgnorePatterns": [
+    "/node_modules/(?!@faker-js/faker).+\\.js$"
+  ]
 }

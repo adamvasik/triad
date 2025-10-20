@@ -35,7 +35,9 @@ describe('Auth Refresh Token Rotation (e2e)', () => {
     await prisma.organization.deleteMany({});
 
     // Create a test user
-    const organization = await prisma.organization.create({ data: { name: 'Test Org' } });
+    const organization = await prisma.organization.create({
+      data: { name: 'Test Org', plan: 'TRIAL', status: 'IN_TRIAL' },
+    });
     const user = await userService.create({
       email: 'test-rotation@example.com',
       password: 'password123',

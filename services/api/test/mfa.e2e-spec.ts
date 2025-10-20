@@ -37,7 +37,7 @@ describe('MFA (e2e)', () => {
 
     // Create an organization for the user
     organization = await prisma.organization.create({
-      data: { name: 'MFA Test Org' },
+      data: { name: 'MFA Test Org', plan: 'TRIAL', status: 'IN_TRIAL' },
     });
 
     // Create and log in a user
