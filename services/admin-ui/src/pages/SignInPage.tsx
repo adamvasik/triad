@@ -16,8 +16,12 @@ const SignIn: React.FC = () => {
     e.preventDefault();
     setError('');
     try {
-      await signIn({ email, password });
-      navigate(from, { replace: true });
+      const { user } = await signIn({ email, password });
+      if (user && user.organizations && user.organizations.length === 0) {
+        navigate('/setup-account', { replace: true });
+      } else {
+        navigate(from, { replace: true });
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to sign in. Please check your credentials.');
     }

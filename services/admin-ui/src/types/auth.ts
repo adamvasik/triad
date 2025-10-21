@@ -1,35 +1,18 @@
 export interface User {
   id: string;
   email: string;
-  name: string;
-  roles: string[];
+  firstName: string | null;
+  lastName: string | null;
+  organizations: any[];
 }
 
 export interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
-  signIn: (credentials: any) => Promise<void>;
+  signIn: (credentials: any) => Promise<{ user: User }>;
   signUp: (details: any) => Promise<void>;
   signOut: () => void;
+  restoreSession: () => Promise<void>;
+  refreshUser: () => Promise<void>;
   loading: boolean;
-}
-
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
-export interface SignInResponse {
-  user: User;
-  tokens: AuthTokens;
-}
-
-export interface SignUpResponse {
-  user: User;
-  tokens: AuthTokens;
-}
-
-export interface RefreshResponse {
-  user: User;
-  tokens: AuthTokens;
 }

@@ -12,23 +12,35 @@ import LeadsPage from "../pages/LeadsPage";
 import QuotesPage from "../pages/QuotesPage";
 import EditorPage from "../pages/EditorPage";
 import AuthLayout from "../layouts/AuthLayout";
+import SetupAccountPage from "../pages/SetupAccountPage";
+
+import App from "../App";
 
 const router = createBrowserRouter([
   {
-    path: "/",
-    element: <HomePage />,
-  },
-  {
-    path: "/sign-in",
-    element: <SignInPage />,
-  },
-  {
-    path: "/sign-up",
-    element: <SignUpPage />,
-  },
-  {
-    element: <ProtectedRoute><AuthLayout /></ProtectedRoute>,
+    element: <App />,
     children: [
+      {
+        path: "/",
+        element: <HomePage />,
+      },
+      {
+        path: "/sign-in",
+        element: <SignInPage />,
+      },
+      {
+        path: "/sign-up",
+        element: <SignUpPage />,
+      },
+      {
+        element: <ProtectedRoute><AuthLayout /></ProtectedRoute>,
+        children: [
+          {
+            path: "/setup-account",
+            element: <SetupAccountPage />,
+          },
+        ],
+      },
       {
         path: "/dashboard",
         element: <DashboardPage />,

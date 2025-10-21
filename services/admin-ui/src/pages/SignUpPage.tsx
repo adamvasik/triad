@@ -11,12 +11,14 @@ const SignUp: React.FC = () => {
   const { signUp } = useAuth();
   const navigate = useNavigate();
 
+  const { signIn } = useAuth();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
       await signUp({ email, password, firstName, lastName });
-      navigate('/signin');
+      await signIn({ email, password });
+      navigate('/setup-account');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to sign up. Please try again.');
     }

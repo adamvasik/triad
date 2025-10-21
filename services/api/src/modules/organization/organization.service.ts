@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Organization, Prisma, OrganizationRole } from '@prisma/client';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
+import { JoinOrganizationDto } from './dto/join-organization.dto';
 
 @Injectable()
 export class OrganizationService {
@@ -159,6 +160,46 @@ export class OrganizationService {
           organizationId,
         },
       },
+    });
+  }
+
+  async join(joinOrganizationDto: JoinOrganizationDto, userId: string): Promise<Organization> {
+    const invitation = await this.prisma.invitation.findUnique({
+      where: {
+        token: joinOrganizationDto.invitationCode,
+        expiresAt: {
+          gt: new Date(),
+        },
+      },
+    });
+
+    if (!invitation) {
+      throw new BadRequestException('Invalid or expired invitation code.');
+    }
+
+    return this.prisma.$transaction(async (prisma) => {
+      await prisma.organizationMembership.create({
+        data: {
+          organizationId: invitation.organizationId,
+          userId,
+          role: invitation.role,
+        },
+      });
+
+      await prisma.invitation.update({
+        where: {
+          id: invitation.id,
+        },
+        data: {
+          acceptedAt: new Date(),
+        },
+      });
+
+      return prisma.organization.findUnique({
+        where: {
+          id: invitation.organizationId,
+        },
+      });
     });
   }
 }

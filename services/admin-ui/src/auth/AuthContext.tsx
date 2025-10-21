@@ -45,11 +45,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signIn = async (credentials: any) => {
     const { data } = await apiClient.post('/auth/login', credentials);
     handleAuthSuccess(data.user, data.accessToken);
+    return data;
   };
 
   const signUp = async (details: any) => {
     await apiClient.post('/auth/signup', details);
-    // After sign up, let the user sign in
   };
 
   const signOut = async () => {
@@ -63,6 +63,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const refreshUser = async () => {
+    try {
+      const { data } = await apiClient.get('/auth/me');
+      setUser(data.user);
+    } catch (error) {
+      console.error('Failed to refresh user', error);
+    }
+  };
+
   const value = {
     user,
     isAuthenticated: !!user,
@@ -70,6 +79,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     signUp,
     signOut,
     restoreSession,
+    refreshUser,
     loading,
   };
 

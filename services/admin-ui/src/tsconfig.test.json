@@ -1,9 +1,9 @@
 {
-  "extends": "./tsconfig.app.json",
+  "extends": "./tsconfig.json",
   "compilerOptions": {
-    "esModuleInterop": true,
     "jsx": "react-jsx",
-    "verbatimModuleSyntax": false
+    "esModuleInterop": true,
+    "types": ["jest", "@testing-library/jest-dom", "node"]
   },
-  "include": ["src", "tests"]
+  "include": ["src/**/*.test.tsx", "src/**/*.test.ts", "tests/**/*.ts"]
 }

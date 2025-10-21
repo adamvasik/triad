@@ -92,4 +92,12 @@ export const setAccessToken = (token: string | null) => {
   accessToken = token;
 };
 
+export const joinOrganization = (invitationCode: string) => {
+  return apiClient.post('/org/join', { invitationCode });
+};
+
+export const createOrganization = (name: string) => {
+  return apiClient.post('/org', { name });
+};
+
 export default apiClient;

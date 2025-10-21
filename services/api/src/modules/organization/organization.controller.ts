@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, HttpCode, HttpStatus } from '@nestjs/common';
 import { OrganizationService } from './organization.service';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { JoinOrganizationDto } from './dto/join-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { InviteMemberDto } from './dto/invite-member.dto';
@@ -17,6 +18,12 @@ export class OrganizationController {
   @Post()
   create(@Body() createOrganizationDto: CreateOrganizationDto, @Req() req) {
     return this.organizationService.create(createOrganizationDto, req.user.id);
+  }
+
+  @Post('join')
+  @HttpCode(HttpStatus.OK)
+  join(@Body() joinOrganizationDto: JoinOrganizationDto, @Req() req) {
+    return this.organizationService.join(joinOrganizationDto, req.user.id);
   }
 
   @Get()
