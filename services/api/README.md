@@ -25,6 +25,56 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Getting Started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/en/) (v18 or higher)
+- [pnpm](https://pnpm.io/)
+- [Docker](https://www.docker.com/)
+
+### 1. Install Dependencies
+
+```bash
+pnpm install
+```
+
+### 2. Set Up Environment Variables
+
+Copy the `.env.example` file to `.env.local`:
+
+```bash
+cp .env.example .env.local
+```
+
+### 3. Generate JWT Keys
+
+Generate the private and public keys for JWT authentication:
+
+```bash
+mkdir keys
+openssl genpkey -algorithm RSA -out keys/private_key.pem -pkeyopt rsa_keygen_bits:2048
+openssl rsa -pubout -in keys/private_key.pem -out keys/public_key.pem
+```
+
+Update the `JWT_PRIVATE_KEY_PATH` and `JWT_PUBLIC_KEY_PATH` in your `.env.local` file to point to the generated keys.
+
+### 4. Start the Database
+
+Start the PostgreSQL database using Docker:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d
+```
+
+### 5. Apply Database Migrations
+
+Apply the database schema to your local database:
+
+```bash
+pnpm exec prisma db push --accept-data-loss
+```
+
 ## Project setup
 
 ```bash

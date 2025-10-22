@@ -18,7 +18,7 @@ import App from "../App";
 
 const router = createBrowserRouter([
   {
-    element: <App />,
+    element: <AuthLayout><App /></AuthLayout>,
     children: [
       {
         path: "/",
