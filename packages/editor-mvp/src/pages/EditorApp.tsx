@@ -7,14 +7,13 @@ import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
 import { Config, BindingEngine, SceneAdapter, MockScene, PricingEngine } from '@triad/config';
 import { PricingPanel } from '../components/PricingPanel';
-import { pergolaConfig } from '../tests/PergolaIntegration.test';
 
 interface EditorAppProps {
   initialConfig?: Config;
   sceneAdapter?: SceneAdapter;
 }
 
-const EditorApp: React.FC<EditorAppProps> = ({ initialConfig = pergolaConfig, sceneAdapter }) => {
+const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) => {
   const {
     config,
     setConfig,
@@ -28,6 +27,7 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig = pergolaConfig, sc
     updateFieldValue,
     addBinding,
     updateBinding,
+    updateAssetNamedNodes,
   } = useConfigState(initialConfig);
 
   const engineRef = useRef<BindingEngine | null>(null);
@@ -97,7 +97,7 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig = pergolaConfig, sc
         </div>
       </div>
       <div>
-        <Preview3D config={config} fieldValues={fieldValues} />
+        <Preview3D config={config} fieldValues={fieldValues} onUpdateAsset={updateAssetNamedNodes} />
         {config.pricing && (
           <PricingPanel
             priceResult={pricingEngine.compute(

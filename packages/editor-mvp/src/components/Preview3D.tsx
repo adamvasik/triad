@@ -131,13 +131,16 @@ class R3fSceneAdapter implements SceneAdapter {
   }
 }
 
-const PergolaScene = ({ onLoaded }) => {
+const PergolaScene = ({ onLoaded, onSceneGraphInit }) => {
   const { scene } = useGLTF('/src/tests/data/pergola.glb');
   useEffect(() => {
     if (scene) {
+      const nodeNames: string[] = [];
+      scene.traverse(node => nodeNames.push(node.name));
+      onSceneGraphInit(nodeNames);
       onLoaded(scene);
     }
-  }, [scene, onLoaded]);
+  }, [scene, onLoaded, onSceneGraphInit]);
 
   return <primitive object={scene} />;
 };
@@ -145,9 +148,10 @@ const PergolaScene = ({ onLoaded }) => {
 interface Preview3DProps {
   config: Config;
   fieldValues: Record<string, any>;
+  onUpdateAsset: (assetId: string, nodeNames: string[]) => void;
 }
 
-export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues }) => {
+export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues, onUpdateAsset }) => {
   const sceneRef = useRef<THREE.Scene | null>(null);
 
   const engine = useMemo(() => {
@@ -168,13 +172,19 @@ export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues }) => 
     sceneRef.current = scene;
   };
 
+  const handleSceneGraphInit = (nodeNames: string[]) => {
+    if (config.assets.length > 0) {
+      onUpdateAsset(config.assets[0].id, nodeNames);
+    }
+  };
+
   return (
     <div style={{ borderLeft: '1px solid #ccc', background: '#e0e0e0', height: '100%' }}>
       <Canvas>
         <ambientLight intensity={0.5} />
         <pointLight position={[10, 10, 10]} />
         <Suspense fallback={null}>
-          <PergolaScene onLoaded={handleSceneLoaded} />
+          <PergolaScene onLoaded={handleSceneLoaded} onSceneGraphInit={handleSceneGraphInit} />
         </Suspense>
         <OrbitControls />
       </Canvas>

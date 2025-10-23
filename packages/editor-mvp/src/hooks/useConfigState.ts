@@ -71,6 +71,22 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
     }));
   };
 
+  const updateAssetNamedNodes = (assetId: string, nodeNames: string[]) => {
+    setConfig(prevConfig => ({
+      ...prevConfig,
+      assets: prevConfig.assets.map(asset => {
+        if (asset.id === assetId) {
+          const namedNodes = nodeNames.reduce((acc, name) => {
+            acc[name] = name;
+            return acc;
+          }, {} as Record<string, string>);
+          return { ...asset, namedNodes };
+        }
+        return asset;
+      }),
+    }));
+  };
+
   const selectedField = editingType === 'field' ? config.fields.find((f) => f.id === selectedItemId) || null : null;
   const selectedBinding = editingType === 'binding' ? config.bindings.find((b) => b.fieldId === selectedItemId) || null : null;
 
@@ -87,5 +103,6 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
     updateFieldValue,
     addBinding,
     updateBinding,
+    updateAssetNamedNodes,
   };
 };
