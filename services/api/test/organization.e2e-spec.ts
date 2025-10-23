@@ -12,7 +12,7 @@ describe('OrganizationController (e2e)', () => {
   let prisma: PrismaService;
   let authService: AuthService;
 
-  const createAuthenticatedUser = async (email: string, orgId: string, password = 'password123') => {
+  const createAuthenticatedUser = async (email: string, orgId: string, role: OrganizationRole = OrganizationRole.OWNER, password = 'password123') => {
     const passwordHash = await argon2.hash(password);
     const user = await prisma.user.create({
       data: {
@@ -22,7 +22,7 @@ describe('OrganizationController (e2e)', () => {
         memberships: {
           create: {
             organizationId: orgId,
-            role: 'OWNER',
+            role,
           },
         },
       },
@@ -132,7 +132,7 @@ describe('OrganizationController (e2e)', () => {
         let member: User;
 
         beforeEach(async () => {
-            const { user } = await createAuthenticatedUser('member@example.com', organization.id);
+            const { user } = await createAuthenticatedUser('member@example.com', organization.id, OrganizationRole.MEMBER);
             member = user;
         });
 
@@ -196,7 +196,7 @@ describe('OrganizationController (e2e)', () => {
         });
 
         it('POST /org/:id/members - should return 403 if a non-admin tries to add a member', async () => {
-            const { accessToken: nonAdminToken } = await createAuthenticatedUser('nonadmin@example.com', organization.id);
+            const { accessToken: nonAdminToken } = await createAuthenticatedUser('nonadmin@example.com', organization.id, OrganizationRole.MEMBER);
             const { user: anotherUser } = await createAuthenticatedUser('another@example.com', organization.id);
 
             await request(app.getHttpServer())

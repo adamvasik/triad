@@ -75,7 +75,20 @@ export class OrganizationService {
     return membership?.role ?? null;
   }
 
-  async addMember(organizationId: string, userId: string, role: OrganizationRole) {
+  async addMember(organizationId: string, userId: string, role: OrganizationRole, requesterId: string) {
+    const requesterMembership = await this.prisma.organizationMembership.findUnique({
+        where: {
+            userId_organizationId: {
+                userId: requesterId,
+                organizationId,
+            },
+        },
+    });
+
+    if (!requesterMembership || (requesterMembership.role !== 'OWNER' && requesterMembership.role !== 'ADMIN')) {
+        throw new ForbiddenException('You do not have permission to add members to this organization.');
+    }
+
     const existingMembership = await this.prisma.organizationMembership.findUnique({
         where: {
             userId_organizationId: {

@@ -56,13 +56,13 @@ export class OrganizationController {
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(OrgMembershipGuard)
   @Roles(OrganizationRole.OWNER, OrganizationRole.ADMIN)
-  addMember(@Param('id') id: string, @Body() inviteMemberDto: InviteMemberDto) {
+  addMember(@Param('id') id: string, @Body() inviteMemberDto: InviteMemberDto, @Req() req) {
     // In a real app, you'd look up the user by email or invite them
     // For now, we assume userId is passed in the DTO for simplicity
     if (!inviteMemberDto.userId) {
         throw new Error('UserId is required for this simplified implementation.');
     }
-    return this.organizationService.addMember(id, inviteMemberDto.userId, inviteMemberDto.role);
+    return this.organizationService.addMember(id, inviteMemberDto.userId, inviteMemberDto.role, req.user.id);
   }
 
   @Get(':id/members')
