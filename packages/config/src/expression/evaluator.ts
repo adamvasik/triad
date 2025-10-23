@@ -90,6 +90,8 @@ export function evaluate(expr: Expression, context: EvaluationContext): any {
         return round(evaluatedArgs[0], evaluatedArgs[1]);
     case 'clamp':
         return clamp(evaluatedArgs[0], evaluatedArgs[1], evaluatedArgs[2]);
+    case 'floor':
+        return Math.floor(evaluatedArgs[0]);
 
 
     default:

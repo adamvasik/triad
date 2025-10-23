@@ -7,13 +7,14 @@ import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
 import { Config, BindingEngine, SceneAdapter, MockScene, PricingEngine } from '@triad/config';
 import { PricingPanel } from '../components/PricingPanel';
+import { pergolaConfig } from '../tests/PergolaIntegration.test';
 
 interface EditorAppProps {
   initialConfig?: Config;
   sceneAdapter?: SceneAdapter;
 }
 
-const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) => {
+const EditorApp: React.FC<EditorAppProps> = ({ initialConfig = pergolaConfig, sceneAdapter }) => {
   const {
     config,
     setConfig,

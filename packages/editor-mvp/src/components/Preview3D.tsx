@@ -1,8 +1,9 @@
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useMemo, Suspense } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
+import { useGLTF, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { z } from 'zod';
-import { ConfigSchema, BindingEngine, SceneAdapter, AssetRef } from '@triad/config';
+import { ConfigSchema, BindingEngine, SceneAdapter, AssetRef, SceneNode } from '@triad/config';
 
 type Config = z.infer<typeof ConfigSchema>;
 type Vec3 = [number, number, number];
@@ -54,6 +55,13 @@ class R3fSceneAdapter implements SceneAdapter {
     }
   }
 
+  stretchNode(target: string, axis: 'x' | 'y' | 'z', amount: number): void {
+    const obj = this.getNode(target);
+    if (obj) {
+      obj.scale[axis] = amount;
+    }
+  }
+
   moveNode(target: string, delta: Vec3): void {
     const obj = this.getNode(target);
     if (obj) {
@@ -71,25 +79,67 @@ class R3fSceneAdapter implements SceneAdapter {
     // For this mock, we'll just use the pivot.
     return asset?.anchors?.[anchorName]?.pivot || [0, 0, 0];
   }
+
+  spawnInstances(prefabId: string, count: number): SceneNode[] {
+    // This is a simplified implementation. In a real scenario, you'd
+    // likely have a more sophisticated way of managing instances.
+    const prefab = this.getNode(prefabId);
+    if (!prefab) return [];
+
+    const instances: SceneNode[] = [];
+    for (let i = 0; i < count; i++) {
+        const instance = prefab.clone();
+        instance.name = `${prefabId}_${i}`;
+        this.scene.add(instance);
+        instances.push({
+            id: instance.name,
+            visible: instance.visible,
+            color: (instance.material as THREE.MeshStandardMaterial).color.getHexString(),
+            position: instance.position.toArray(),
+            scale: instance.scale.toArray(),
+            rotation: instance.rotation.toArray().slice(0, 3) as Vec3,
+        });
+    }
+    return instances;
+  }
+
+  updateInstancePosition(id: string, position: Vec3): void {
+    const obj = this.getNode(id);
+    if (obj) {
+        obj.position.set(...position);
+    }
+  }
+
+  clearInstances(prefabId: string): void {
+    const objectsToRemove = this.scene.children.filter(child => child.name.startsWith(`${prefabId}_`));
+    objectsToRemove.forEach(obj => this.scene.remove(obj));
+  }
+
+  setNodePosition(id: string, position: Vec3): void {
+    const obj = this.getNode(id);
+    if (obj) {
+        obj.position.set(...position);
+    }
+  }
+
+  setParent(childId: string, parentId: string): void {
+    const child = this.getNode(childId);
+    const parent = this.getNode(parentId);
+    if (child && parent) {
+        parent.add(child);
+    }
+  }
 }
 
-const MockScene = () => {
-  return (
-    <>
-      <mesh name="body" position={[-1, 0, 0]}>
-        <boxGeometry />
-        <meshStandardMaterial color="white" />
-      </mesh>
-      <mesh name="spoiler" position={[1, 0.5, 0]}>
-        <boxGeometry args={[0.5, 0.1, 1.5]} />
-        <meshStandardMaterial color="grey" />
-      </mesh>
-      <mesh name="rim_sport" position={[0, -0.5, 0]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.2, 32]} />
-        <meshStandardMaterial color="silver" />
-      </mesh>
-    </>
-  );
+const PergolaScene = ({ onLoaded }) => {
+  const { scene } = useGLTF('/src/tests/data/pergola.glb');
+  useEffect(() => {
+    if (scene) {
+      onLoaded(scene);
+    }
+  }, [scene, onLoaded]);
+
+  return <primitive object={scene} />;
 };
 
 interface Preview3DProps {
@@ -98,12 +148,35 @@ interface Preview3DProps {
 }
 
 export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues }) => {
+  const sceneRef = useRef<THREE.Scene | null>(null);
+
+  const engine = useMemo(() => {
+    if (!sceneRef.current) return null;
+    const adapter = new R3fSceneAdapter(sceneRef.current, config);
+    return new BindingEngine(config, adapter);
+  }, [config, sceneRef.current]);
+
+  useEffect(() => {
+    if (engine) {
+      for (const [fieldId, value] of Object.entries(fieldValues)) {
+        engine.updateField(fieldId, value);
+      }
+    }
+  }, [fieldValues, engine]);
+
+  const handleSceneLoaded = (scene: THREE.Scene) => {
+    sceneRef.current = scene;
+  };
+
   return (
     <div style={{ borderLeft: '1px solid #ccc', background: '#e0e0e0', height: '100%' }}>
       <Canvas>
         <ambientLight intensity={0.5} />
         <pointLight position={[10, 10, 10]} />
-        <MockScene />
+        <Suspense fallback={null}>
+          <PergolaScene onLoaded={handleSceneLoaded} />
+        </Suspense>
+        <OrbitControls />
       </Canvas>
     </div>
   );

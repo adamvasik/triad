@@ -58,7 +58,7 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
   const addBinding = (binding: Binding) => {
     setConfig((prevConfig) => ({
       ...prevConfig,
-      bindings: [...prevConfig.bindings, binding],
+      bindings: [...prevConfig.bindings, { ...binding, stages: [] }],
     }));
   };
   

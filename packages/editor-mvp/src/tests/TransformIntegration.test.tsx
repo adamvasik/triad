@@ -19,13 +19,14 @@ const pergolaConfig: Config = {
         id: 'pergola_base',
         type: 'glb',
         url: 'https://example.com/pergola.glb',
+        unit: 'm',
+        scaleReference: { width: 3, height: 2.5, depth: 3 },
         anchors: {
             'anchor_left': { node: 'AnchorLeft', pivot: [-1.5, 0, 0] },
             'anchor_right': { node: 'AnchorRight', pivot: [1.5, 0, 0] },
             'anchor_bottom': { node: 'AnchorBottom', pivot: [0, 0, 0] },
             'anchor_top': { node: 'AnchorTop', pivot: [0, 2.5, 0] }
         },
-        metadata: { scaleReference: { width: 3, height: 2.5, depth: 3 } }
     }],
     fields: [
         { id: 'width', type: 'dimension', axes: ['x'], label: 'Width', default: 3, min: 2, max: 8 },
@@ -33,14 +34,26 @@ const pergolaConfig: Config = {
     ],
     bindings: [
         {
-            fieldId: 'width', actions: [
-                { type: 'scaleByDimension', target: ['frame'], baseAssetId: 'pergola_base', axes: ['x'] }
+            fieldId: 'width', stages: [
+                {
+                    name: 'scale', actions: [
+                        { type: 'scaleByDimension', target: ['frame'], baseAssetId: 'pergola_base', axes: ['x'] }
+                    ]
+                }
             ]
         },
         {
-            fieldId: 'height', actions: [
-                { type: 'scaleByDimension', target: ['pillars'], baseAssetId: 'pergola_base', axes: ['y'] },
-                { type: 'moveWithAnchor', target: ['roof'], fromAnchor: 'anchor_bottom', toAnchor: 'anchor_top' }
+            fieldId: 'height', stages: [
+                {
+                    name: 'scale', actions: [
+                        { type: 'scaleByDimension', target: ['pillars'], baseAssetId: 'pergola_base', axes: ['y'] },
+                    ]
+                },
+                {
+                    name: 'layout', actions: [
+                        { type: 'moveWithAnchor', target: ['roof'], fromAnchor: 'anchor_bottom', toAnchor: 'anchor_top' }
+                    ]
+                }
             ]
         }
     ]

@@ -7,14 +7,10 @@ import {
   AssetRef,
   Field,
   RepeatModuleAction,
-  ReflowLayoutAction
+  ReflowLayoutAction,
+  StretchGeometryAction
 } from './types';
 import { evaluate } from './expression/evaluator';
-import {
-  MoveWithAnchorActionSchema,
-  ScaleByDimensionActionSchema,
-  TransformActionSchema
-} from "./schema";
 
 type Vec3 = [number, number, number];
 
@@ -42,6 +38,7 @@ export interface SceneAdapter {
       scale?: Vec3,
       anchor?: string
   ): void;
+  stretchNode(target: string, axis: 'x' | 'y' | 'z', amount: number): void;
   moveNode(target: string, delta: Vec3): void;
   getAssetMetadata(assetId: string): AssetRef | undefined;
   getAnchorPosition(assetId: string, anchorName: string): Vec3;
@@ -98,6 +95,12 @@ export class MockScene implements SceneAdapter {
   scaleNode(target: string, scale: Vec3, anchor?: string) {
     if (this.nodes[target]) {
       this.nodes[target].scale = scale;
+    }
+  }
+
+  stretchNode(target: string, axis: 'x' | 'y' | 'z', amount: number): void {
+    if (this.nodes[target]) {
+        this.nodes[target].scale[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = amount;
     }
   }
 
@@ -241,24 +244,39 @@ export class BindingEngine {
    */
   public updateField(fieldId: string, value: any) {
     this.fields[fieldId] = value;
+    const STAGES = ['pre', 'scale', 'layout', 'finalize'];
 
-    // Find all bindings that are triggered by a change to this field
     const relevantBindings = this.config.bindings.filter(
-      (b) => b.fieldId === fieldId
+        (b) => b.fieldId === fieldId || this.isBindingAffectedByDerivedValues(b)
     );
 
-    for (const binding of relevantBindings) {
-      // If a 'when' condition exists, evaluate it. If it's false, skip this binding.
-      const conditionMet = binding.when ? this.resolve(binding.when) : true;
-      if (!conditionMet) {
-        continue;
-      }
+    for (const stageName of STAGES) {
+        for (const binding of relevantBindings) {
+            const conditionMet = binding.when ? this.resolve(binding.when) : true;
+            if (!conditionMet) {
+                continue;
+            }
 
-      // Execute all actions associated with this binding
-      for (const action of binding.actions) {
-        this.execute(action, fieldId);
-      }
+            const stage = binding.stages.find((s) => s.name === stageName);
+            if (stage) {
+                for (const action of stage.actions) {
+                    this.execute(action, binding.fieldId);
+                }
+            }
+        }
     }
+  }
+
+  private isBindingAffectedByDerivedValues(binding: any): boolean {
+    // A simple check to see if a binding might be affected by derived values.
+    // This could be improved with a more sophisticated dependency graph.
+    const bindingString = JSON.stringify(binding);
+    for (const key in this.derived) {
+        if (bindingString.includes(`derived.${key}`)) {
+            return true;
+        }
+    }
+    return false;
   }
 
   /**
@@ -289,10 +307,21 @@ export class BindingEngine {
       case 'reflowLayout':
         this.handleReflowLayout(action as ReflowLayoutAction);
         break;
+      case 'stretchGeometry':
+        this.handleStretchGeometry(action as StretchGeometryAction);
+        break;
       default:
         // In a real application, you might want better error handling here.
         console.warn(`Unsupported action type: ${(action as any).type}`);
         break;
+    }
+  }
+
+  private handleStretchGeometry(action: StretchGeometryAction) {
+    const { target, axis, scaleExpr } = action;
+    const scale = this.resolve(scaleExpr) as number;
+    for (const targetId of target) {
+        this.scene.stretchNode(targetId, axis, scale);
     }
   }
 
@@ -404,7 +433,7 @@ export class BindingEngine {
     const base = this.scene.getAssetMetadata(action.baseAssetId);
     if (!base) return;
 
-    const baseRef = base?.metadata?.scaleReference || { width: 1, height: 1, depth: 1 };
+    const baseRef = base.scaleReference || { width: 1, height: 1, depth: 1 };
     const node = this.scene.getNode(action.target[0]);
     if (!node) return;
 
@@ -453,13 +482,13 @@ export class BindingEngine {
    * @param valOrExpr The value or expression to resolve.
    * @returns The resolved value.
    */
-  private resolve(valOrExpr: any): any {
+  private resolve(valOrExpr: any, context?: any): any {
     if (Array.isArray(valOrExpr)) {
-      return valOrExpr.map(item => this.resolve(item));
+      return valOrExpr.map(item => this.resolve(item, context));
     }
     if (typeof valOrExpr === 'object' && valOrExpr !== null) {
       // It's likely an expression object, so we evaluate it.
-      return evaluate(valOrExpr, { fields: this.fields });
+      return evaluate(valOrExpr, context || { fields: this.fields, derived: this.derived });
     }
     // It's a literal value, so return it as is.
     return valOrExpr;

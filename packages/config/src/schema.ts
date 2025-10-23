@@ -20,22 +20,28 @@ export const ConfigMetaSchema = z.object({
   description: z.string().optional(),
 });
 
+export const ModuleMetaSchema = z.object({
+  id: z.string(),
+  length: z.number(),
+  authorPivot: z.tuple([z.number(), z.number(), z.number()]),
+});
+
 export const AssetRefSchema = z.object({
   id: z.string(),
-  type: z.enum(['glb', 'texture']),
+  type: z.enum(['glb', 'texture', 'gltf', 'usdz']),
   url: z.string().url(),
+  unit: z.enum(['m', 'cm', 'mm']),
+  scaleReference: z.object({
+    width: z.number(),
+    height: z.number(),
+    depth: z.number(),
+  }),
   namedNodes: z.record(z.string()).optional(),
   anchors: z.record(z.object({
     node: z.string(),
     pivot: z.tuple([z.number(), z.number(), z.number()]),
   })).optional(),
-  metadata: z.object({
-    scaleReference: z.object({
-      width: z.number(),
-      height: z.number(),
-      depth: z.number(),
-    }).optional(),
-  }).optional(),
+  moduleMetadata: z.array(ModuleMetaSchema).optional(),
 });
 
 const BaseFieldSchema = z.object({
@@ -145,6 +151,13 @@ export const ReflowLayoutActionSchema = z.object({
     }).optional(),
 });
 
+export const StretchGeometryActionSchema = z.object({
+  type: z.literal('stretchGeometry'),
+  target: z.array(z.string()),
+  axis: z.enum(['x', 'y', 'z']),
+  scaleExpr: ExpressionSchema,
+});
+
 export const BindingActionSchema = z.discriminatedUnion('type', [
   SetVisibilityActionSchema,
   SetColorActionSchema,
@@ -153,12 +166,18 @@ export const BindingActionSchema = z.discriminatedUnion('type', [
   MoveWithAnchorActionSchema,
   RepeatModuleActionSchema,
   ReflowLayoutActionSchema,
+  StretchGeometryActionSchema,
 ]);
+
+export const BindingStageSchema = z.object({
+  name: z.enum(['pre', 'scale', 'layout', 'finalize']),
+  actions: z.array(BindingActionSchema),
+});
 
 export const BindingSchema = z.object({
   fieldId: z.string(),
   when: ExpressionSchema.optional(),
-  actions: z.array(BindingActionSchema),
+  stages: z.array(BindingStageSchema),
 });
 
 export const ConfigSchema = z.object({

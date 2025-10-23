@@ -5,22 +5,27 @@ import { Config, MockScene } from '@triad/config';
 
 const pergolaRoofConfig: Config = {
     "meta": { "id": "pergola_v2", "name": "Pergola Roof", "version": "2.0" },
-    "assets": [{ "id": "roof_seg", "type": "glb", "url": "roof_seg.glb" }],
+    "assets": [{ "id": "roof_seg", "type": "glb", "url": "roof_seg.glb", "unit": "m", "scaleReference": { "width": 1, "height": 1, "depth": 1 } }],
     "fields": [
         { "id": "height", "type": "dimension", "axes": ["y"], "label": "Height (m)", "default": 3, "min": 2, "max": 5 }
     ],
     "bindings": [
         {
             "fieldId": "height",
-            "actions": [
+            "stages": [
                 {
-                    "type": "repeatModule",
-                    "prefabId": "roof_seg",
-                    "targetContainer": "roof_container",
-                    "axis": "y",
-                    "mode": "fit",
-                    "moduleLength": 0.2,
-                    "resultKey": "derived.scaleCount"
+                    "name": "layout",
+                    "actions": [
+                        {
+                            "type": "repeatModule",
+                            "prefabId": "roof_seg",
+                            "targetContainer": "roof_container",
+                            "axis": "y",
+                            "mode": "fit",
+                            "moduleLength": 0.2,
+                            "resultKey": "derived.scaleCount"
+                        }
+                    ]
                 }
             ]
         }

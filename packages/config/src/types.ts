@@ -32,9 +32,11 @@ import {
   ScaleByDimensionActionSchema,
   TransformActionSchema,
   RepeatModuleActionSchema,
-  ReflowLayoutActionSchema
+  ReflowLayoutActionSchema,
+  StretchGeometryActionSchema
 } from "./schema";
 
+export type StretchGeometryAction = z.infer<typeof StretchGeometryActionSchema>;
 export type SetVisibilityAction = z.infer<typeof SetVisibilityActionSchema>;
 export type SetColorAction = z.infer<typeof SetColorActionSchema>;
 export type ScaleByDimensionAction = z.infer<typeof ScaleByDimensionActionSchema>;

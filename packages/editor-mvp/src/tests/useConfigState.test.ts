@@ -48,7 +48,7 @@ describe('useConfigState', () => {
 
   it('should add a binding', () => {
     const { result } = renderHook(() => useConfigState(initialConfig));
-    const newBinding = { fieldId: 'field_1', actions: [] };
+    const newBinding = { fieldId: 'field_1', stages: [] };
 
     act(() => {
       result.current.addBinding(newBinding);
