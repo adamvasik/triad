@@ -18,11 +18,16 @@ describe('ConfigSchema Validation', () => {
     bindings: [
       {
         fieldId: 'color',
-        actions: [
+        stages: [
           {
-            type: 'setColor',
-            target: ['BodyMesh'],
-            color: { var: 'fields.color' },
+            name: 'finalize',
+            actions: [
+              {
+                type: 'setColor',
+                target: ['BodyMesh'],
+                color: { var: 'fields.color' },
+              },
+            ],
           },
         ],
       },
@@ -66,7 +71,12 @@ describe('ConfigSchema Validation', () => {
       bindings: [
         {
           fieldId: 'color',
-          actions: [{ type: 'unknownAction', target: ['something'] }],
+          stages: [
+            {
+              name: 'finalize',
+              actions: [{ type: 'unknownAction', target: ['something'] }],
+            },
+          ],
         },
       ],
     };

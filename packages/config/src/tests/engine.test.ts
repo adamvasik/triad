@@ -15,15 +15,25 @@ describe('BindingEngine', () => {
     bindings: [
       {
         fieldId: 'visibility',
-        actions: [
-          { type: 'setVisibility', target: ['node1'], value: { var: 'fields.visibility' } },
+        stages: [
+          {
+            name: 'finalize',
+            actions: [
+              { type: 'setVisibility', target: ['node1'], value: { var: 'fields.visibility' } },
+            ],
+          },
         ],
       },
       {
         fieldId: 'color',
         when: { '==': [{ "var": "fields.visibility" }, true] },
-        actions: [
-          { type: 'setColor', target: ['node1'], color: { var: 'fields.color' } },
+        stages: [
+          {
+            name: 'finalize',
+            actions: [
+              { type: 'setColor', target: ['node1'], color: { var: 'fields.color' } },
+            ],
+          },
         ],
       },
     ],

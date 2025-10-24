@@ -257,7 +257,7 @@ export class BindingEngine {
                 continue;
             }
 
-            const stage = binding.stages.find((s) => s.name === stageName);
+            const stage = binding.stages?.find((s) => s.name === stageName);
             if (stage) {
                 for (const action of stage.actions) {
                     this.execute(action, binding.fieldId);
@@ -285,12 +285,17 @@ export class BindingEngine {
    * @param fieldId The ID of the field that triggered this action.
    */
   private execute(action: BindingAction, fieldId: string) {
+    const context = { fields: this.fields, derived: this.derived };
     switch (action.type) {
       case 'setVisibility':
-        this.scene.setVisibility(action.target, this.resolve(action.value));
+        if (action.value !== undefined) {
+            this.scene.setVisibility(action.target, this.resolve(action.value, context));
+        }
         break;
       case 'setColor':
-        this.scene.setColor(action.target, this.resolve(action.color));
+        if (action.color !== undefined) {
+            this.scene.setColor(action.target, this.resolve(action.color, context));
+        }
         break;
       case 'scaleByDimension':
         this.handleScaleByDimension(action as ScaleByDimensionAction, fieldId);
@@ -327,9 +332,9 @@ export class BindingEngine {
 
   private handleReflowLayout(action: ReflowLayoutAction) {
     const { target, layoutMode, spacing: spacingOrExpr, footprintExpr } = action;
+    const spacing = this.resolve(spacingOrExpr || 0.2) as number;
 
     if (layoutMode === 'linear') {
-        const spacing = this.resolve(spacingOrExpr || 0.2) as number;
         const totalWidth = (target.length - 1) * spacing;
         const startOffset = -totalWidth / 2;
 
@@ -384,7 +389,7 @@ export class BindingEngine {
 
   private handleRepeatModule(action: RepeatModuleAction, fieldId: string) {
     const { prefabId, axis, mode = 'fit', moduleLength = 0.2, spacing: initialSpacing = 0, countExpr, offsetExpr, resultKey } = action;
-    const fieldValue = this.fields[fieldId] as number;
+    const fieldValue = this.resolve(this.fields[fieldId]) as number;
 
     let count = 0;
     let spacing = initialSpacing;
@@ -438,9 +443,9 @@ export class BindingEngine {
     if (!node) return;
 
     const fieldVal = this.fields[fieldId];
-    const factorX = action.axes.includes("x") ? fieldVal / (baseRef.width || 1) : 1;
-    const factorY = action.axes.includes("y") ? fieldVal / (baseRef.height || 1) : 1;
-    const factorZ = action.axes.includes("z") ? fieldVal / (baseRef.depth || 1) : 1;
+    const factorX = action.axes.includes("x") ? fieldVal / (baseRef.width || 1) : node.scale[0];
+    const factorY = action.axes.includes("y") ? fieldVal / (baseRef.height || 1) : node.scale[1];
+    const factorZ = action.axes.includes("z") ? fieldVal / (baseRef.depth || 1) : node.scale[2];
 
     this.scene.scaleNode(action.target[0], [factorX, factorY, factorZ], action.anchor);
   }
@@ -451,7 +456,15 @@ export class BindingEngine {
     const scale = action.scale ? this.resolve(action.scale) : undefined;
 
     for (const targetId of action.target) {
-      this.scene.transformNode(targetId, translate, rotate, scale, action.anchor);
+        const node = this.scene.getNode(targetId);
+        if (node) {
+            if (typeof translate === 'number') {
+                this.scene.setNodePosition(targetId, [translate, 0, 0]);
+            } else if (translate && Array.isArray(translate) && translate.every(v => typeof v === 'number')) {
+                this.scene.setNodePosition(targetId, translate as Vec3);
+            }
+            this.scene.transformNode(targetId, undefined, rotate, scale, action.anchor);
+        }
     }
   }
 
@@ -460,6 +473,11 @@ export class BindingEngine {
     const toAsset = this.config.assets.find(a => a.anchors && a.anchors[action.toAnchor]);
 
     if (!fromAsset || !toAsset) return;
+
+    const fromNode = this.scene.getNode(fromAsset.id);
+    const toNode = this.scene.getNode(toAsset.id);
+
+    if (!fromNode || !toNode) return;
 
     const fromPos = this.scene.getAnchorPosition(fromAsset.id, action.fromAnchor);
     const toPos = this.scene.getAnchorPosition(toAsset.id, action.toAnchor);
