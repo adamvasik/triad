@@ -1,5 +1,6 @@
-import { MoveWithAnchorAction } from "../types";
-import { SceneAdapter, Vec3 } from "../engine";
+import { MoveWithAnchorAction, Expression } from '../types';
+import { SceneAdapter, Vec3 } from '../engine';
+import { logger } from '../logger';
 
 /**
  * Moves a target node based on the relative position of two anchors.
@@ -11,24 +12,28 @@ import { SceneAdapter, Vec3 } from "../engine";
 export function handleMoveWithAnchor(
   action: MoveWithAnchorAction,
   scene: SceneAdapter,
-  resolve: (valOrExpr: any) => any,
+  resolve: <T>(valOrExpr: Expression) => T
 ) {
-  const fromAssetId = action.fromAnchor.split(".")[0];
-  const toAssetId = action.toAnchor.split(".")[0];
-  const fromAnchorName = action.fromAnchor.split(".")[1];
-  const toAnchorName = action.toAnchor.split(".")[1];
+  logger.log('handleMoveWithAnchor', { action });
+  const fromAssetId = action.fromAnchor.split('.')[0];
+  const toAssetId = action.toAnchor.split('.')[0];
+  const fromAnchorName = action.fromAnchor.split('.')[1];
+  const toAnchorName = action.toAnchor.split('.')[1];
 
   const fromPos = scene.getAnchorPosition(fromAssetId, fromAnchorName);
   const toPos = scene.getAnchorPosition(toAssetId, toAnchorName);
   const offset = action.offset ? resolve(action.offset) : [0, 0, 0];
+  logger.log('positions', { fromPos, toPos, offset });
 
   const delta: Vec3 = [
     toPos[0] - fromPos[0] + offset[0],
     toPos[1] - fromPos[1] + offset[1],
     toPos[2] - fromPos[2] + offset[2],
   ];
+  logger.log('delta', { delta });
 
   for (const targetId of action.target) {
+    logger.log('moveNode', { targetId, delta });
     scene.moveNode(targetId, delta);
   }
 }

@@ -1,4 +1,6 @@
-import { SceneAdapter } from "../engine";
+import { SceneAdapter } from '../engine';
+import { SetColorAction } from '../types';
+import { logger } from '../logger';
 
 /**
  * Sets the color of a target node.
@@ -9,7 +11,8 @@ import { SceneAdapter } from "../engine";
 export function setColor(
   scene: SceneAdapter,
   targets: string[],
-  color: string,
+  color: string
 ) {
+  logger.log('setColor', { targets, color });
   scene.setColor(targets, color);
 }

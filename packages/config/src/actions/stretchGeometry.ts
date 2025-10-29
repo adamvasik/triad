@@ -1,5 +1,5 @@
-import { StretchGeometryAction } from "../types";
-import { SceneAdapter } from "../engine";
+import { StretchGeometryAction, Expression } from '../types';
+import { SceneAdapter } from '../engine';
 
 /**
  * Stretches a target node along a specified axis.
@@ -10,7 +10,7 @@ import { SceneAdapter } from "../engine";
 export function handleStretchGeometry(
   action: StretchGeometryAction,
   scene: SceneAdapter,
-  resolve: (valOrExpr: any) => any,
+  resolve: <T>(valOrExpr: Expression) => T
 ) {
   const { target, axis, scaleExpr } = action;
   const scale = resolve(scaleExpr) as number;

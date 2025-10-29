@@ -41,107 +41,138 @@ describe('Pergola Configuration', () => {
         // Pillar Positioning
         {
             fieldId: 'dimensions_x',
-            actions: [
-                {
-                    type: 'transform',
-                    target: ['pillar1', 'pillar3'],
-                    translate: [
-                        { "+": [{'/': [{var: 'fields.dimensions_x'}, -2]}, 0.1] },
-                        0,
-                        0
-                    ]
-                },
-                {
-                    type: 'transform',
-                    target: ['pillar2', 'pillar4'],
-                    translate: [
-                        { "-": [{'/': [{var: 'fields.dimensions_x'}, 2]}, 0.1] },
-                        0,
-                        0
-                    ]
-                }
-            ]
+            stages: [{
+                name: 'layout',
+                actions: [
+                    {
+                        type: 'transform',
+                        target: ['pillar1', 'pillar3'],
+                        translate: [
+                            { "+": [{'/': [{var: 'fields.dimensions_x'}, -2]}, 0.1] },
+                            0,
+                            0
+                        ]
+                    },
+                    {
+                        type: 'transform',
+                        target: ['pillar2', 'pillar4'],
+                        translate: [
+                            { "-": [{'/': [{var: 'fields.dimensions_x'}, 2]}, 0.1] },
+                            0,
+                            0
+                        ]
+                    }
+                ]
+            }]
         },
         {
             fieldId: 'dimensions_z',
-            actions: [
-                {
-                    type: 'transform',
-                    target: ['pillar1', 'pillar2'],
-                    translate: [
-                        0,
-                        0,
-                        { "+": [{'/': [{var: 'fields.dimensions_z'}, -2]}, 0.1] }
-                    ]
-                },
-                {
-                    type: 'transform',
-                    target: ['pillar3', 'pillar4'],
-                    translate: [
-                        0,
-                        0,
-                        { "-": [{'/': [{var: 'fields.dimensions_z'}, 2]}, 0.1] }
-                    ]
-                }
-            ]
+            stages: [{
+                name: 'layout',
+                actions: [
+                    {
+                        type: 'transform',
+                        target: ['pillar1', 'pillar2'],
+                        translate: [
+                            0,
+                            0,
+                            { "+": [{'/': [{var: 'fields.dimensions_z'}, -2]}, 0.1] }
+                        ]
+                    },
+                    {
+                        type: 'transform',
+                        target: ['pillar3', 'pillar4'],
+                        translate: [
+                            0,
+                            0,
+                            { "-": [{'/': [{var: 'fields.dimensions_z'}, 2]}, 0.1] }
+                        ]
+                    }
+                ]
+            }]
         },
         {
           fieldId: 'dimensions_y',
-          actions: [
+          stages: [{
+                name: 'scale',
+                actions: [
             { type: 'scaleByDimension', target: ['pillar1', 'pillar2', 'pillar3', 'pillar4'], axes: ['y'], baseAssetId: 'pergola' },
           ]
+            }]
         },
         // Beam Positioning
         {
             fieldId: 'dimensions_y',
-            actions: [
+            stages: [{
+                name: 'layout',
+                actions: [
                 { type: 'transform', target: ['beamX1', 'beamX2', 'beamY1', 'beamY2'], translate: [0, {var: 'fields.dimensions_y'}, 0] }
             ]
+            }]
         },
         {
             fieldId: 'dimensions_z',
-            actions: [
+            stages: [{
+                name: 'layout',
+                actions: [
                 { type: 'transform', target: ['beamX1'], translate: [0, 0, {'+': [{'/': [{var: 'fields.dimensions_z'}, -2]}, 0.1]}] },
                 { type: 'transform', target: ['beamX2'], translate: [0, 0, {'-': [{'/': [{var: 'fields.dimensions_z'}, 2]}, 0.1]}] }
             ]
+            }]
         },
         {
             fieldId: 'dimensions_x',
-            actions: [
+            stages: [{
+                name: 'layout',
+                actions: [
                 { type: 'transform', target: ['beamY1'], translate: [{'+': [{'/': [{var: 'fields.dimensions_x'}, -2]}, 0.1]}, 0, 0] },
                 { type: 'transform', target: ['beamY2'], translate: [{'-': [{'/': [{var: 'fields.dimensions_x'}, 2]}, 0.1]}, 0, 0] }
             ]
+            }]
         },
         // Beam Scaling
         {
             fieldId: 'dimensions_x',
-            actions: [
+            stages: [{
+                name: 'scale',
+                actions: [
                 { type: 'scaleByDimension', target: ['beamX1', 'beamX2'], axes: ['x'], baseAssetId: 'pergola' }
             ]
+            }]
         },
         {
             fieldId: 'dimensions_z',
-            actions: [
+            stages: [{
+                name: 'scale',
+                actions: [
                 { type: 'scaleByDimension', target: ['beamY1', 'beamY2'], axes: ['z'], baseAssetId: 'pergola' }
             ]
+            }]
         },
         // Roof
         {
             fieldId: 'dimensions_y',
-            actions: [
+            stages: [{
+                name: 'layout',
+                actions: [
                 { type: 'transform', target: ['roofScale'], translate: [0, {'+': [{var: 'fields.dimensions_y'}, 0.1]}, 0] }
             ]
+            }]
         },
         {
           fieldId: 'dimensions_z',
-          actions: [
+          stages: [{
+                name: 'scale',
+                actions: [
             { type: 'scaleByDimension', target: ['roofScale'], axes: ['z'], baseAssetId: 'pergola' },
           ]
+            }]
         },
         {
           fieldId: 'dimensions_x',
-          sortOrder: 100,
-          actions: [
+          stages: [{
+                name: 'layout',
+                actions: [
             {
                 type: 'repeatModule',
                 prefabId: 'roofScale',
@@ -156,6 +187,7 @@ describe('Pergola Configuration', () => {
                 }
             },
           ]
+            }]
         },
       ],
     };

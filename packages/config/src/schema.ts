@@ -1,7 +1,32 @@
 import { z } from 'zod';
 
 // Base Schemas
-export const ExpressionSchema: z.ZodType<any> = z.lazy(() =>
+export type Expression =
+  | null
+  | string
+  | number
+  | boolean
+  | { var: string | Expression }
+  | { '+': Expression[] }
+  | { '-': Expression[] }
+  | { '*': Expression[] }
+  | { '/': Expression[] }
+  | { pow: Expression[] }
+  | { '==': Expression[] }
+  | { '!=': Expression[] }
+  | { '>': Expression[] }
+  | { '<': Expression[] }
+  | { and: Expression[] }
+  | { or: Expression[] }
+  | { not: Expression[] }
+  | { if: Expression[] }
+  | { min: Expression[] }
+  | { max: Expression[] }
+  | { round: Expression[] }
+  | { clamp: Expression[] }
+  | { floor: Expression[] };
+
+export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
   z.union([
     z.literal(null),
     z.string(),
@@ -65,6 +90,7 @@ export const AssetRefSchema = z.object({
       })
     )
     .optional(),
+  actions: z.array(BindingActionSchema).optional(),
 });
 
 // Field Schemas
@@ -140,12 +166,18 @@ export const ScaleByDimensionActionSchema = z.object({
   anchor: z.string().optional(),
 });
 
+export const Vec3ExpressionSchema = z.tuple([
+  ExpressionSchema,
+  ExpressionSchema,
+  ExpressionSchema,
+]);
+
 export const TransformActionSchema = z.object({
   type: z.literal('transform'),
   target: z.array(z.string()),
-  translate: ExpressionSchema.optional(),
-  rotate: ExpressionSchema.optional(),
-  scale: ExpressionSchema.optional(),
+  translate: Vec3ExpressionSchema.optional(),
+  rotate: Vec3ExpressionSchema.optional(),
+  scale: Vec3ExpressionSchema.optional(),
   anchor: z.string().optional(),
 });
 

@@ -1,6 +1,7 @@
-import { TransformAction } from "../types";
-import { SceneAdapter } from "../engine";
-import { BindingEngine } from "../engine";
+import { TransformAction, Expression, Vec3 } from '../types';
+import { SceneAdapter } from '../engine';
+import { BindingEngine } from '../engine';
+import { logger } from '../logger';
 
 /**
  * Applies a transformation (translate, rotate, scale) to a target node.
@@ -12,17 +13,29 @@ export function handleTransform(
   this: BindingEngine,
   action: TransformAction,
   scene: SceneAdapter,
-  resolve: (valOrExpr: any, context?: any) => any,
+  resolve: <T>(valOrExpr: Expression, context?: any) => T
 ) {
-  let translate = action.translate ? resolve(action.translate) : undefined;
-  const rotate = action.rotate ? resolve(action.rotate) : undefined;
-  const scale = action.scale ? resolve(action.scale) : undefined;
-
-  if (typeof translate === "number") {
-    translate = [translate, 0, 0];
-  }
+  logger.log('handleTransform', { action });
+  const translate = action.translate
+    ? resolve<Vec3>(action.translate)
+    : undefined;
+  const rotate = action.rotate ? resolve<Vec3>(action.rotate) : undefined;
+  const scale = action.scale ? resolve<Vec3>(action.scale) : undefined;
 
   for (const targetId of action.target) {
-    scene.transformNode(targetId, translate, rotate, scale, action.anchor);
+    logger.log('transformNode', {
+      targetId,
+      translate,
+      rotate,
+      scale,
+      anchor: action.anchor,
+    });
+    scene.transformNode(
+      targetId,
+      translate,
+      rotate,
+      scale,
+      action.anchor
+    );
   }
 }

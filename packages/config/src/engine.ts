@@ -1,26 +1,20 @@
 import {
   Config,
   BindingAction,
-  ScaleByDimensionAction,
-  TransformAction,
-  MoveWithAnchorAction,
   AssetRef,
   Field,
-  RepeatModuleAction,
-  ReflowLayoutAction,
-  StretchGeometryAction,
-} from "./types";
-import { evaluate } from "./evaluator";
-import { handleScaleByDimension } from "./actions/scaleByDimension";
-import { handleTransform } from "./actions/transform";
-import { handleMoveWithAnchor } from "./actions/moveWithAnchor";
-import { handleRepeatModule } from "./actions/repeatModule";
-import { handleReflowLayout } from "./actions/reflowLayout";
-import { handleStretchGeometry } from "./actions/stretchGeometry";
-import { setColor } from "./actions/setColor";
-import { setVisibility } from "./actions/setVisibility";
-
-type Vec3 = [number, number, number];
+  Vec3,
+  Expression,
+} from './types';
+import { evaluate } from './evaluator';
+import { handleScaleByDimension } from './actions/scaleByDimension';
+import { handleTransform } from './actions/transform';
+import { handleMoveWithAnchor } from './actions/moveWithAnchor';
+import { handleRepeatModule } from './actions/repeatModule';
+import { handleReflowLayout } from './actions/reflowLayout';
+import { handleStretchGeometry } from './actions/stretchGeometry';
+import { setColor } from './actions/setColor';
+import { setVisibility } from './actions/setVisibility';
 
 export interface SceneNode {
     id: string;
@@ -128,25 +122,13 @@ export class MockScene implements SceneAdapter {
   ) {
     if (this.nodes[target]) {
       if (translate) {
-        this.nodes[target].position = [
-          this.nodes[target].position[0] + translate[0],
-          this.nodes[target].position[1] + translate[1],
-          this.nodes[target].position[2] + translate[2],
-        ];
+        this.nodes[target].position = translate;
       }
       if (rotate) {
-        this.nodes[target].rotation = [
-            this.nodes[target].rotation[0] + rotate[0],
-            this.nodes[target].rotation[1] + rotate[1],
-            this.nodes[target].rotation[2] + rotate[2],
-        ];
+        this.nodes[target].rotation = rotate;
       }
       if (scale) {
-        this.nodes[target].scale = [
-            this.nodes[target].scale[0] * scale[0],
-            this.nodes[target].scale[1] * scale[1],
-            this.nodes[target].scale[2] * scale[2],
-        ];
+        this.nodes[target].scale = scale;
       }
     }
   }
@@ -244,18 +226,18 @@ export class BindingEngine {
    */
   constructor(public config: Config, public scene: SceneAdapter) {
     this.initializeDefaultFieldValues();
-    this.applyAllBindings();
   }
 
   /**
    * Initializes the field values from the 'default' property in the config.
    */
-  private initializeDefaultFieldValues() {
+  private initializeDefaultFieldValues(): void {
     for (const field of this.config.fields) {
       if (field.default !== undefined) {
         this.fields[field.id] = field.default;
       }
     }
+    this.applyAllBindings();
   }
 
   /**
@@ -263,7 +245,7 @@ export class BindingEngine {
    * @param fieldId The ID of the field to update.
    * @param value The new value for the field.
    */
-  public updateField(fieldId: string, value: any) {
+  public updateField(fieldId: string, value: any): void {
     this.fields[fieldId] = value;
     this.applyAllBindings();
   }
@@ -286,7 +268,9 @@ export class BindingEngine {
 
     for (const stageName of STAGES) {
       for (const binding of this.config.bindings) {
-        const conditionMet = binding.when ? this.resolve(binding.when) : true;
+        const conditionMet = binding.when
+          ? this.resolve(binding.when)
+          : true;
         if (conditionMet) {
           const stage = binding.stages?.find((s) => s.name === stageName);
           if (stage) {
@@ -304,35 +288,54 @@ export class BindingEngine {
    * @param action The action to execute.
    * @param fieldId The ID of the field that triggered this action.
    */
-  private execute(action: BindingAction, fieldId: string) {
+  private execute(action: BindingAction, fieldId: string): void {
     const context = { fields: this.fields, derived: this.derived };
-    const actionMap: Record<
-      string,
-      (action: any, scene: SceneAdapter, resolve: any) => void
-    > = {
-      setVisibility: (action, scene, resolve) =>
-        setVisibility(scene, action.target, resolve(action.value, context)),
-      setColor: (action, scene, resolve) =>
-        setColor(scene, action.target, resolve(action.color, context)),
-      scaleByDimension: (action, scene, resolve) =>
-        handleScaleByDimension.call(this, action, scene),
-      transform: (action, scene, resolve) =>
-        handleTransform.call(this, action, scene, resolve),
-      moveWithAnchor: (action, scene, resolve) =>
-        handleMoveWithAnchor(action, scene, resolve),
-      repeatModule: (action, scene, resolve) =>
-        handleRepeatModule.call(this, action, scene, resolve),
-      reflowLayout: (action, scene, resolve) =>
-        handleReflowLayout(action, scene, resolve),
-      stretchGeometry: (action, scene, resolve) =>
-        handleStretchGeometry(action, scene, resolve),
-    };
 
-    const handler = actionMap[action.type];
-    if (handler) {
-      handler(action, this.scene, this.resolve.bind(this));
-    } else {
-      console.warn(`Unsupported action type: ${(action as any).type}`);
+    switch (action.type) {
+      case 'setVisibility':
+        setVisibility(
+          this.scene,
+          action.target,
+          this.resolve(action.value, context)
+        );
+        break;
+      case 'setColor':
+        setColor(
+          this.scene,
+          action.target,
+          this.resolve(action.color, context)
+        );
+        break;
+      case 'scaleByDimension':
+        handleScaleByDimension.call(this, action, this.scene);
+        break;
+      case 'transform':
+        handleTransform.call(
+          this,
+          action,
+          this.scene,
+          this.resolve.bind(this)
+        );
+        break;
+      case 'moveWithAnchor':
+        handleMoveWithAnchor(action, this.scene, this.resolve.bind(this));
+        break;
+      case 'repeatModule':
+        handleRepeatModule.call(
+          this,
+          action,
+          this.scene,
+          this.resolve.bind(this)
+        );
+        break;
+      case 'reflowLayout':
+        handleReflowLayout(action, this.scene, this.resolve.bind(this));
+        break;
+      case 'stretchGeometry':
+        handleStretchGeometry(action, this.scene, this.resolve.bind(this));
+        break;
+      default:
+        console.warn(`Unsupported action type: ${(action as any).type}`);
     }
   }
 
@@ -342,15 +345,13 @@ export class BindingEngine {
    * @param valOrExpr The value or expression to resolve.
    * @returns The resolved value.
    */
-  private resolve(valOrExpr: any, context?: any): any {
+  private resolve<T>(valOrExpr: Expression, context?: any): T {
     if (Array.isArray(valOrExpr)) {
-      return valOrExpr.map(item => this.resolve(item, context));
+      return valOrExpr.map((item) => this.resolve(item, context)) as T;
     }
     if (typeof valOrExpr === 'object' && valOrExpr !== null) {
-      // It's likely an expression object, so we evaluate it.
-      return evaluate(valOrExpr, context || { fields: this.fields, derived: this.derived });
+      return evaluate(valOrExpr, context || { fields: this.fields, derived: this.derived }) as T;
     }
-    // It's a literal value, so return it as is.
-    return valOrExpr;
+    return valOrExpr as T;
   }
 }

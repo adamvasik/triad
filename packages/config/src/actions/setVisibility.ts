@@ -1,4 +1,6 @@
-import { SceneAdapter } from "../engine";
+import { SceneAdapter } from '../engine';
+import { SetVisibilityAction } from '../types';
+import { logger } from '../logger';
 
 /**
  * Sets the visibility of a target node.
@@ -9,7 +11,8 @@ import { SceneAdapter } from "../engine";
 export function setVisibility(
   scene: SceneAdapter,
   targets: string[],
-  value: boolean,
+  value: boolean
 ) {
+  logger.log('setVisibility', { targets, value });
   scene.setVisibility(targets, value);
 }
