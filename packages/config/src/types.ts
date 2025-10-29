@@ -1,55 +1,98 @@
 import { z } from 'zod';
-import {
-  ConfigMetaSchema,
-  AssetRefSchema,
-  FieldSchema,
-  BindingSchema,
-  BindingActionSchema,
-  SetVisibilityActionSchema,
-  SetColorActionSchema,
-  ConfigSchema,
-  ScalarFieldSchema,
-  EnumFieldSchema,
-  BooleanFieldSchema,
-  ColorFieldSchema,
-} from './schema';
+import { AssetRefSchema, FieldSchema, BindingSchema, ConfigSchema } from './schema';
 
-// Base Types
-export type ConfigMeta = z.infer<typeof ConfigMetaSchema>;
+// Base types inferred from Zod schemas
 export type AssetRef = z.infer<typeof AssetRefSchema>;
-
-// Field Types
-export type ScalarField = z.infer<typeof ScalarFieldSchema>;
-export type EnumField = z.infer<typeof EnumFieldSchema>;
-export type BooleanField = z.infer<typeof BooleanFieldSchema>;
-export type ColorField = z.infer<typeof ColorFieldSchema>;
 export type Field = z.infer<typeof FieldSchema>;
 
-// Binding & Action Types
-import {
-  DimensionFieldSchema,
-  MoveWithAnchorActionSchema,
-  ScaleByDimensionActionSchema,
-  TransformActionSchema,
-  RepeatModuleActionSchema,
-  ReflowLayoutActionSchema,
-  StretchGeometryActionSchema
-} from "./schema";
+// Custom discriminated union for Binding for better type inference
+type BaseBinding = Omit<z.infer<typeof BindingSchema>, 'actions' | 'stages'>;
+interface BindingWithActions extends BaseBinding {
+    actions: z.infer<typeof BindingSchema>['actions'];
+    stages?: never;
+}
+interface BindingWithStages extends BaseBinding {
+    stages: z.infer<typeof BindingSchema>['stages'];
+    actions?: never;
+}
+export type Binding = BindingWithActions | BindingWithStages;
 
-export type StretchGeometryAction = z.infer<typeof StretchGeometryActionSchema>;
-export type SetVisibilityAction = z.infer<typeof SetVisibilityActionSchema>;
-export type SetColorAction = z.infer<typeof SetColorActionSchema>;
-export type ScaleByDimensionAction = z.infer<typeof ScaleByDimensionActionSchema>;
-export type TransformAction = z.infer<typeof TransformActionSchema>;
-export type MoveWithAnchorAction = z.infer<typeof MoveWithAnchorActionSchema>;
-export type RepeatModuleAction = z.infer<typeof RepeatModuleActionSchema>;
-export type ReflowLayoutAction = z.infer<typeof ReflowLayoutActionSchema>;
-export type DimensionField = z.infer<typeof DimensionFieldSchema>;
-export type BindingAction = z.infer<typeof BindingActionSchema>;
-export type Binding = z.infer<typeof BindingSchema>;
+export type Config = Omit<z.infer<typeof ConfigSchema>, 'bindings'> & {
+    bindings: Binding[];
+};
 
-// Expression Type (recursive)
-export type Expression = z.infer<typeof BindingSchema>['when'];
+// Action types
+export type BindingAction = 
+    | SetVisibilityAction
+    | SetColorAction
+    | ScaleByDimensionAction
+    | TransformAction
+    | MoveWithAnchorAction
+    | RepeatModuleAction
+    | ReflowLayoutAction
+    | StretchGeometryAction;
 
-// Top-level Config Type
-export type Config = z.infer<typeof ConfigSchema>;
+export interface SetVisibilityAction {
+    type: 'setVisibility';
+    target: string[];
+    value: boolean | { var: string };
+}
+
+export interface SetColorAction {
+    type: 'setColor';
+    target: string[];
+    color: string | { var: string };
+}
+
+export interface ScaleByDimensionAction {
+    type: 'scaleByDimension';
+    target: string[];
+    baseAssetId: string;
+    axes: ('x' | 'y' | 'z')[];
+    anchor?: string;
+}
+
+export interface TransformAction {
+    type: 'transform';
+    target: string[];
+    translate?: any;
+    rotate?: any;
+    scale?: any;
+    anchor?: string;
+}
+
+export interface MoveWithAnchorAction {
+    type: 'moveWithAnchor';
+    target: string[];
+    fromAnchor: string;
+    toAnchor: string;
+    offset?: any;
+}
+
+export interface RepeatModuleAction {
+    type: 'repeatModule';
+    prefabId: string;
+    targetContainer?: string;
+    axis: 'x' | 'y' | 'z';
+    mode?: 'fit' | 'fixed';
+    moduleLength?: any;
+    spacing?: any;
+    countExpr?: any;
+    offsetExpr?: any;
+    resultKey?: string;
+}
+
+export interface ReflowLayoutAction {
+    type: 'reflowLayout';
+    target: string[];
+    layoutMode: 'linear' | 'grid' | 'corners';
+    spacing?: any;
+    footprintExpr?: { x: any, z: any };
+}
+
+export interface StretchGeometryAction {
+    type: 'stretchGeometry';
+    target: string[];
+    axis: 'x' | 'y' | 'z';
+    scaleExpr: any;
+}

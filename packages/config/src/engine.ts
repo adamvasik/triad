@@ -56,24 +56,31 @@ export interface SceneAdapter {
  */
 export class MockScene implements SceneAdapter {
   nodes: Record<string, SceneNode> = {};
+  private initialNodes: Record<string, SceneNode> = {};
   assets: Record<string, AssetRef> = {};
   private instances: Record<string, string[]> = {};
 
   constructor(nodeIds: string[] = [], assets: AssetRef[] = []) {
     for (const id of nodeIds) {
-      // Initialize nodes with default values
-      this.nodes[id] = {
+      const node = {
         id,
         visible: true,
         color: '#ffffff',
-        position: [0, 0, 0],
-        scale: [1, 1, 1],
-        rotation: [0, 0, 0],
+        position: [0, 0, 0] as Vec3,
+        scale: [1, 1, 1] as Vec3,
+        rotation: [0, 0, 0] as Vec3,
       };
+      this.nodes[id] = JSON.parse(JSON.stringify(node));
+      this.initialNodes[id] = JSON.parse(JSON.stringify(node));
     }
     for (const asset of assets) {
       this.assets[asset.id] = asset;
     }
+  }
+
+  reset() {
+    this.nodes = JSON.parse(JSON.stringify(this.initialNodes));
+    this.instances = {};
   }
 
   setVisibility(targets: string[], value: boolean) {
@@ -224,6 +231,7 @@ export class BindingEngine {
 
   constructor(public config: Config, public scene: SceneAdapter) {
     this.initializeDefaultFieldValues();
+    this.applyAllBindings();
   }
 
   /**
@@ -244,39 +252,33 @@ export class BindingEngine {
    */
   public updateField(fieldId: string, value: any) {
     this.fields[fieldId] = value;
-    const STAGES = ['pre', 'scale', 'layout', 'finalize'];
-
-    const relevantBindings = this.config.bindings.filter(
-        (b) => b.fieldId === fieldId || this.isBindingAffectedByDerivedValues(b)
-    );
-
-    for (const stageName of STAGES) {
-        for (const binding of relevantBindings) {
-            const conditionMet = binding.when ? this.resolve(binding.when) : true;
-            if (!conditionMet) {
-                continue;
-            }
-
-            const stage = binding.stages?.find((s) => s.name === stageName);
-            if (stage) {
-                for (const action of stage.actions) {
-                    this.execute(action, binding.fieldId);
-                }
-            }
-        }
-    }
+    this.applyAllBindings();
   }
 
-  private isBindingAffectedByDerivedValues(binding: any): boolean {
-    // A simple check to see if a binding might be affected by derived values.
-    // This could be improved with a more sophisticated dependency graph.
-    const bindingString = JSON.stringify(binding);
-    for (const key in this.derived) {
-        if (bindingString.includes(`derived.${key}`)) {
-            return true;
-        }
+  public applyAllBindings() {
+    // Reset the scene to its initial state before applying bindings
+    if ((this.scene as MockScene).reset) {
+      (this.scene as MockScene).reset();
     }
-    return false;
+    
+    // Re-initialize derived values
+    this.derived = {};
+
+    const STAGES = ['pre', 'scale', 'layout', 'finalize'];
+
+    for (const stageName of STAGES) {
+      for (const binding of this.config.bindings) {
+        const conditionMet = binding.when ? this.resolve(binding.when) : true;
+        if (conditionMet) {
+          const stage = binding.stages?.find((s) => s.name === stageName);
+          if (stage) {
+            for (const action of stage.actions) {
+              this.execute(action, binding.fieldId);
+            }
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -307,7 +309,7 @@ export class BindingEngine {
         this.handleMoveWithAnchor(action as MoveWithAnchorAction);
         break;
       case 'repeatModule':
-        this.handleRepeatModule(action as RepeatModuleAction, fieldId);
+        this.handleRepeatModule(action as RepeatModuleAction);
         break;
       case 'reflowLayout':
         this.handleReflowLayout(action as ReflowLayoutAction);
@@ -340,16 +342,12 @@ export class BindingEngine {
 
         for (let i = 0; i < target.length; i++) {
             const targetId = target[i];
-            const node = this.scene.getNode(targetId);
-            if (node) {
-                const newPosition: Vec3 = [startOffset + i * spacing, 0, 0];
-                this.scene.setNodePosition(targetId, newPosition);
-            }
+            const newPosition: Vec3 = [startOffset + i * spacing, 0, 0];
+            this.scene.setNodePosition(targetId, newPosition);
         }
     } else if (layoutMode === 'corners' && footprintExpr) {
         const footprint = {
             x: this.resolve(footprintExpr.x) as number,
-            y: this.resolve(footprintExpr.y) as number,
             z: this.resolve(footprintExpr.z) as number,
         };
         const halfX = footprint.x / 2;
@@ -361,45 +359,54 @@ export class BindingEngine {
             [halfX, 0, halfZ],
         ];
 
-        for (let i = 0; i < target.length; i++) {
-            this.scene.setNodePosition(target[i], corners[i % 4]);
+        for (let i = 0; i < Math.min(target.length, 4); i++) {
+            this.scene.setNodePosition(target[i], corners[i]);
         }
     } else if (layoutMode === 'grid' && footprintExpr) {
         const footprint = {
             x: this.resolve(footprintExpr.x) as number,
             z: this.resolve(footprintExpr.z) as number,
         };
-        const spacing = this.resolve(spacingOrExpr || 1) as number;
-        const cols = Math.floor(footprint.x / spacing);
-        const rows = Math.floor(footprint.z / spacing);
-        let targetIndex = 0;
+        const gridSpacing = this.resolve(spacingOrExpr || 1) as number;
+        const cols = Math.floor(footprint.x / gridSpacing);
+        
+        if (cols === 0) return;
 
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                if (targetIndex < target.length) {
-                    const x = -footprint.x / 2 + spacing / 2 + c * spacing;
-                    const z = -footprint.z / 2 + spacing / 2 + r * spacing;
-                    this.scene.setNodePosition(target[targetIndex], [x, 0, z]);
-                    targetIndex++;
-                }
+        let targetIndex = 0;
+        let row = 0;
+        while(targetIndex < target.length) {
+            const col = targetIndex % cols;
+            const x = -footprint.x / 2 + gridSpacing / 2 + col * gridSpacing;
+            const z = -footprint.z / 2 + gridSpacing / 2 + row * gridSpacing;
+            this.scene.setNodePosition(target[targetIndex], [x, 0, z]);
+            targetIndex++;
+            if (targetIndex % cols === 0) {
+                row++;
             }
         }
     }
   }
 
-  private handleRepeatModule(action: RepeatModuleAction, fieldId: string) {
-    const { prefabId, axis, mode = 'fit', moduleLength = 0.2, spacing: initialSpacing = 0, countExpr, offsetExpr, resultKey } = action;
-    const fieldValue = this.resolve(this.fields[fieldId]) as number;
+  private handleRepeatModule(action: RepeatModuleAction) {
+    const { prefabId, axis, mode = 'fit', moduleLength: moduleLengthExpr = 0.2, spacing: initialSpacing = 0, countExpr, offsetExpr, resultKey, targetContainer } = action;
+    
+    // This is a bit of a hack to find the dimension field associated with the repeat.
+    // A more robust solution would be to have an explicit dimension field reference.
+    const dimensionField = this.config.fields.find(f => (f as any).axes?.includes(axis)) as Field | undefined;
+    if (!dimensionField) return;
+    const fieldValue = this.fields[dimensionField.id];
+
+    const moduleLength = this.resolve(moduleLengthExpr) as number;
 
     let count = 0;
-    let spacing = initialSpacing;
+    let spacing = this.resolve(initialSpacing) as number;
 
     if (countExpr) {
         count = this.resolve(countExpr);
     } else {
         if (mode === 'fixed' && (moduleLength + spacing) > 0) {
             count = Math.floor(fieldValue / (moduleLength + spacing));
-        } else {
+        } else if (moduleLength > 0) {
             count = Math.floor(fieldValue / moduleLength);
         }
     }
@@ -418,7 +425,7 @@ export class BindingEngine {
     if (mode === 'fit') {
         baseStartOffset = -fieldValue / 2 + moduleLength / 2;
     } else { // mode === 'fixed'
-        const totalSize = count * moduleLength + (count - 1) * spacing;
+        const totalSize = count * moduleLength + (count > 1 ? (count - 1) * spacing : 0);
         baseStartOffset = -totalSize / 2 + moduleLength / 2;
     }
 
@@ -430,7 +437,9 @@ export class BindingEngine {
         const position = [0, 0, 0] as Vec3;
         position[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = startOffset + i * (moduleLength + spacing);
         this.scene.updateInstancePosition(instance.id, position);
-        this.scene.setParent(instance.id, action.targetContainer);
+        if (targetContainer) {
+            this.scene.setParent(instance.id, targetContainer);
+        }
     }
   }
 
@@ -439,56 +448,70 @@ export class BindingEngine {
     if (!base) return;
 
     const baseRef = base.scaleReference || { width: 1, height: 1, depth: 1 };
-    const node = this.scene.getNode(action.target[0]);
-    if (!node) return;
-
-    const fieldVal = this.fields[fieldId];
-    const factorX = action.axes.includes("x") ? fieldVal / (baseRef.width || 1) : node.scale[0];
-    const factorY = action.axes.includes("y") ? fieldVal / (baseRef.height || 1) : node.scale[1];
-    const factorZ = action.axes.includes("z") ? fieldVal / (baseRef.depth || 1) : node.scale[2];
-
-    this.scene.scaleNode(action.target[0], [factorX, factorY, factorZ], action.anchor);
-  }
-
-  private handleTransform(action: TransformAction) {
-    const translate = action.translate ? this.resolve(action.translate) : undefined;
-    const rotate = action.rotate ? this.resolve(action.rotate) : undefined;
-    const scale = action.scale ? this.resolve(action.scale) : undefined;
-
+    
     for (const targetId of action.target) {
         const node = this.scene.getNode(targetId);
         if (node) {
-            if (typeof translate === 'number') {
-                this.scene.setNodePosition(targetId, [translate, 0, 0]);
-            } else if (translate && Array.isArray(translate) && translate.every(v => typeof v === 'number')) {
-                this.scene.setNodePosition(targetId, translate as Vec3);
+            const currentScale = [...node.scale];
+            const newScale: Vec3 = [...currentScale];
+
+            if (action.axes.includes("x")) {
+                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('x')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
+                if (fieldDef) {
+                    const fieldVal = this.fields[fieldDef.id];
+                    newScale[0] = fieldVal / (baseRef.width || 1);
+                }
             }
-            this.scene.transformNode(targetId, undefined, rotate, scale, action.anchor);
+            if (action.axes.includes("y")) {
+                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('y')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
+                if (fieldDef) {
+                    const fieldVal = this.fields[fieldDef.id];
+                    newScale[1] = fieldVal / (baseRef.height || 1);
+                }
+            }
+            if (action.axes.includes("z")) {
+                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('z')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
+                if (fieldDef) {
+                    const fieldVal = this.fields[fieldDef.id];
+                    newScale[2] = fieldVal / (baseRef.depth || 1);
+                }
+            }
+
+            this.scene.scaleNode(targetId, newScale, action.anchor);
         }
     }
   }
 
+  private handleTransform(action: TransformAction) {
+    let translate = action.translate ? this.resolve(action.translate) : undefined;
+    const rotate = action.rotate ? this.resolve(action.rotate) : undefined;
+    const scale = action.scale ? this.resolve(action.scale) : undefined;
+    
+    if (typeof translate === 'number') {
+        translate = [translate, 0, 0];
+    }
+
+    for (const targetId of action.target) {
+        this.scene.transformNode(targetId, translate, rotate, scale, action.anchor);
+    }
+  }
+
   private handleMoveWithAnchor(action: MoveWithAnchorAction) {
-    const fromAsset = this.config.assets.find(a => a.anchors && a.anchors[action.fromAnchor]);
-    const toAsset = this.config.assets.find(a => a.anchors && a.anchors[action.toAnchor]);
+    const fromAssetId = action.fromAnchor.split('.')[0];
+    const toAssetId = action.toAnchor.split('.')[0];
+    const fromAnchorName = action.fromAnchor.split('.')[1];
+    const toAnchorName = action.toAnchor.split('.')[1];
 
-    if (!fromAsset || !toAsset) return;
-
-    const fromNode = this.scene.getNode(fromAsset.id);
-    const toNode = this.scene.getNode(toAsset.id);
-
-    if (!fromNode || !toNode) return;
-
-    const fromPos = this.scene.getAnchorPosition(fromAsset.id, action.fromAnchor);
-    const toPos = this.scene.getAnchorPosition(toAsset.id, action.toAnchor);
+    const fromPos = this.scene.getAnchorPosition(fromAssetId, fromAnchorName);
+    const toPos = this.scene.getAnchorPosition(toAssetId, toAnchorName);
     const offset = action.offset ? this.resolve(action.offset) : [0, 0, 0];
-
+  
     const delta: Vec3 = [
       toPos[0] - fromPos[0] + offset[0],
       toPos[1] - fromPos[1] + offset[1],
       toPos[2] - fromPos[2] + offset[2],
     ];
-
+  
     for (const targetId of action.target) {
       this.scene.moveNode(targetId, delta);
     }

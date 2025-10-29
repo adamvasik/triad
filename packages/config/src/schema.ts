@@ -1,154 +1,187 @@
 import { z } from 'zod';
-import { PricingRulesSchema } from './pricing/schema';
 
-// A schema for a basic literal value
-const LiteralSchema = z.union([z.string(), z.number(), z.boolean()]);
-type Literal = z.infer<typeof LiteralSchema>;
-
-// A schema for a JSON-like object that can contain literals, other objects, or arrays.
-// This is defined recursively to allow for nested expressions.
-type Expression = Literal | { [key: string]: Expression } | Expression[];
-export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
-  z.union([LiteralSchema, z.array(z.lazy(() => ExpressionSchema)), z.record(z.lazy(() => ExpressionSchema))])
+// Base Schemas
+export const ExpressionSchema: z.ZodType<any> = z.lazy(() =>
+  z.union([
+    z.literal(null),
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.object({ var: z.union([z.string(), ExpressionSchema]) }),
+    z.object({ '+': z.array(ExpressionSchema) }),
+    z.object({ '-': z.array(ExpressionSchema) }),
+    z.object({ '*': z.array(ExpressionSchema) }),
+    z.object({ '/': z.array(ExpressionSchema) }),
+    z.object({ pow: z.array(ExpressionSchema) }),
+    z.object({ '==': z.array(ExpressionSchema) }),
+    z.object({ '!=': z.array(ExpressionSchema) }),
+    z.object({ '>': z.array(ExpressionSchema) }),
+    z.object({ '<': z.array(ExpressionSchema) }),
+    z.object({ and: z.array(ExpressionSchema) }),
+    z.object({ or: z.array(ExpressionSchema) }),
+    z.object({ not: z.array(ExpressionSchema) }),
+    z.object({ if: z.array(ExpressionSchema) }),
+    z.object({ min: z.array(ExpressionSchema) }),
+    z.object({ max: z.array(ExpressionSchema) }),
+    z.object({ round: z.array(ExpressionSchema) }),
+    z.object({ clamp: z.array(ExpressionSchema) }),
+    z.object({ floor: z.array(ExpressionSchema) }),
+  ])
 );
-
 
 export const ConfigMetaSchema = z.object({
   id: z.string(),
   name: z.string(),
   version: z.string(),
-  description: z.string().optional(),
-});
-
-export const ModuleMetaSchema = z.object({
-  id: z.string(),
-  length: z.number(),
-  authorPivot: z.tuple([z.number(), z.number(), z.number()]),
 });
 
 export const AssetRefSchema = z.object({
   id: z.string(),
-  type: z.enum(['glb', 'texture', 'gltf', 'usdz']),
-  url: z.string().url(),
-  unit: z.enum(['m', 'cm', 'mm']),
-  scaleReference: z.object({
-    width: z.number(),
-    height: z.number(),
-    depth: z.number(),
-  }),
+  type: z.string(),
+  url: z.string(),
+  unit: z.string().optional(),
+  scaleReference: z
+    .object({
+      width: z.number().optional(),
+      height: z.number().optional(),
+      depth: z.number().optional(),
+    })
+    .optional(),
   namedNodes: z.record(z.string()).optional(),
-  anchors: z.record(z.object({
-    node: z.string(),
-    pivot: z.tuple([z.number(), z.number(), z.number()]),
-  })).optional(),
-  moduleMetadata: z.array(ModuleMetaSchema).optional(),
+  anchors: z
+    .record(
+      z.object({
+        node: z.string(),
+        pivot: z.tuple([z.number(), z.number(), z.number()]),
+      })
+    )
+    .optional(),
+  moduleMetadata: z
+    .array(
+      z.object({
+        id: z.string(),
+        length: z.number(),
+        authorPivot: z.tuple([z.number(), z.number(), z.number()]),
+      })
+    )
+    .optional(),
 });
 
-const BaseFieldSchema = z.object({
+// Field Schemas
+export const ScalarFieldSchema = z.object({
   id: z.string(),
-  label: z.string(),
-});
-
-export const ScalarFieldSchema = BaseFieldSchema.extend({
   type: z.literal('scalar'),
+  label: z.string(),
   default: z.number(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  unit: z.string().optional(),
 });
 
-export const EnumFieldSchema = BaseFieldSchema.extend({
+export const DimensionFieldSchema = z.object({
+  id: z.string(),
+  type: z.literal('dimension'),
+  label: z.string(),
+  default: z.number(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  unit: z.string().optional(),
+  axes: z.array(z.enum(['x', 'y', 'z'])),
+});
+
+export const EnumFieldSchema = z.object({
+  id: z.string(),
   type: z.literal('enum'),
+  label: z.string(),
   options: z.array(z.string()),
   default: z.string(),
 });
 
-export const BooleanFieldSchema = BaseFieldSchema.extend({
+export const BooleanFieldSchema = z.object({
+  id: z.string(),
   type: z.literal('boolean'),
+  label: z.string(),
   default: z.boolean(),
 });
 
-export const ColorFieldSchema = BaseFieldSchema.extend({
+export const ColorFieldSchema = z.object({
+  id: z.string(),
   type: z.literal('color'),
-  default: z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Invalid hex color format"),
-});
-
-export const DimensionFieldSchema = BaseFieldSchema.extend({
-    type: z.literal('dimension'),
-    axes: z.array(z.enum(['x', 'y', 'z'])),
-    unit: z.enum(['m', 'cm']).optional(),
-    min: z.number().optional(),
-    max: z.number().optional(),
-    step: z.number().optional(),
-    baseAssetId: z.string().optional(),
-    default: z.number(),
+  label: z.string(),
+  default: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid hex color format'),
 });
 
 export const FieldSchema = z.discriminatedUnion('type', [
   ScalarFieldSchema,
+  DimensionFieldSchema,
   EnumFieldSchema,
   BooleanFieldSchema,
   ColorFieldSchema,
-  DimensionFieldSchema,
 ]);
 
+// Action Schemas
 export const SetVisibilityActionSchema = z.object({
   type: z.literal('setVisibility'),
   target: z.array(z.string()),
-  value: z.union([z.boolean(), ExpressionSchema]),
+  value: ExpressionSchema,
 });
 
 export const SetColorActionSchema = z.object({
   type: z.literal('setColor'),
   target: z.array(z.string()),
-  color: z.union([z.string(), ExpressionSchema]),
+  color: ExpressionSchema,
 });
 
 export const ScaleByDimensionActionSchema = z.object({
-    type: z.literal('scaleByDimension'),
-    target: z.array(z.string()),
-    baseAssetId: z.string(),
-    axes: z.array(z.enum(['x', 'y', 'z'])),
-    anchor: z.string().optional(),
+  type: z.literal('scaleByDimension'),
+  target: z.array(z.string()),
+  baseAssetId: z.string(),
+  axes: z.array(z.enum(['x', 'y', 'z'])),
+  anchor: z.string().optional(),
 });
 
 export const TransformActionSchema = z.object({
-    type: z.literal('transform'),
-    target: z.array(z.string()),
-    translate: ExpressionSchema.optional(),
-    rotate: ExpressionSchema.optional(),
-    scale: ExpressionSchema.optional(),
-    anchor: z.string().optional(),
+  type: z.literal('transform'),
+  target: z.array(z.string()),
+  translate: ExpressionSchema.optional(),
+  rotate: ExpressionSchema.optional(),
+  scale: ExpressionSchema.optional(),
+  anchor: z.string().optional(),
 });
 
 export const MoveWithAnchorActionSchema = z.object({
-    type: z.literal('moveWithAnchor'),
-    target: z.array(z.string()),
-    fromAnchor: z.string(),
-    toAnchor: z.string(),
-    offset: ExpressionSchema.optional(),
+  type: z.literal('moveWithAnchor'),
+  target: z.array(z.string()),
+  fromAnchor: z.string(),
+  toAnchor: z.string(),
+  offset: ExpressionSchema.optional(),
 });
 
 export const RepeatModuleActionSchema = z.object({
-    type: z.literal('repeatModule'),
-    prefabId: z.string(),
-    targetContainer: z.string(),
-    axis: z.enum(['x', 'y', 'z']),
-    mode: z.enum(['fixed', 'fit']).optional(),
-    moduleLength: z.number().optional(),
-    spacing: z.number().optional(),
-    countExpr: ExpressionSchema.optional(),
-    offsetExpr: ExpressionSchema.optional(),
-    resultKey: z.string().optional(),
+  type: z.literal('repeatModule'),
+  prefabId: z.string(),
+  targetContainer: z.string(),
+  axis: z.enum(['x', 'y', 'z']),
+  mode: z.enum(['fixed', 'fit']).optional(),
+  moduleLength: ExpressionSchema.optional(),
+  spacing: ExpressionSchema.optional(),
+  countExpr: ExpressionSchema.optional(),
+  offsetExpr: ExpressionSchema.optional(),
+  resultKey: z.string().optional(),
 });
 
 export const ReflowLayoutActionSchema = z.object({
-    type: z.literal('reflowLayout'),
-    target: z.array(z.string()),
-    layoutMode: z.enum(['linear', 'grid', 'corners']),
-    spacing: z.union([z.number(), ExpressionSchema]).optional(),
-    footprintExpr: z.object({
-        x: ExpressionSchema.optional(),
-        y: ExpressionSchema.optional(),
-        z: ExpressionSchema.optional(),
-    }).optional(),
+  type: z.literal('reflowLayout'),
+  target: z.array(z.string()),
+  layoutMode: z.enum(['linear', 'corners', 'grid']),
+  spacing: ExpressionSchema.optional(),
+  footprintExpr: z
+    .object({
+      x: ExpressionSchema,
+      y: ExpressionSchema.optional(),
+      z: ExpressionSchema,
+    })
+    .optional(),
 });
 
 export const StretchGeometryActionSchema = z.object({
@@ -169,22 +202,23 @@ export const BindingActionSchema = z.discriminatedUnion('type', [
   StretchGeometryActionSchema,
 ]);
 
-export const BindingStageSchema = z.object({
-  name: z.enum(['pre', 'scale', 'layout', 'finalize']),
-  actions: z.array(BindingActionSchema),
-});
-
+// Binding and Config Schemas
 export const BindingSchema = z.object({
   fieldId: z.string(),
   when: ExpressionSchema.optional(),
-  stages: z.array(BindingStageSchema),
+  stages: z
+    .array(
+      z.object({
+        name: z.enum(['pre', 'scale', 'layout', 'finalize']),
+        actions: z.array(BindingActionSchema),
+      })
+    )
+    .optional(),
 });
 
 export const ConfigSchema = z.object({
   meta: ConfigMetaSchema,
-  assets: z.array(AssetRefSchema),
+  assets: z.array(AssetRefSchema).optional(),
   fields: z.array(FieldSchema),
   bindings: z.array(BindingSchema),
-  pricing: PricingRulesSchema.optional(),
-  ui: z.any().optional(),
 });

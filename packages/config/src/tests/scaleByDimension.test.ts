@@ -10,15 +10,13 @@ describe('BindingEngine: scaleByDimension', () => {
           id: 'pergola_base',
           type: 'glb',
           url: 'https://example.com/pergola.glb',
-          metadata: {
-            scaleReference: { width: 3, height: 2.5, depth: 3 },
-          },
+          scaleReference: { width: 3, height: 2.5, depth: 3 },
         },
       ],
       fields: [
         {
           id: 'width',
-          type: 'dimension',
+          type: 'scalar',
           label: 'Width',
           axes: ['x'],
           default: 3,

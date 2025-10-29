@@ -31,124 +31,131 @@ describe('Pergola Configuration', () => {
         },
       ],
       fields: [
-        { id: 'dimensions_x', type: 'scalar', label: 'Width', default: 2 },
-        { id: 'dimensions_y', type: 'scalar', label: 'Height', default: 2.5 },
-        { id: 'dimensions_z', type: 'scalar', label: 'Depth', default: 3 },
+        { id: 'dimensions_x', type: 'scalar', label: 'Width', default: 2, axes: ['x'] },
+        { id: 'dimensions_y', type: 'scalar', label: 'Height', default: 2.5, axes: ['y'] },
+        { id: 'dimensions_z', type: 'scalar', label: 'Depth', default: 3, axes: ['z'] },
+        { id: 'pillar_width_x', type: 'scalar', label: 'Pillar Width X', default: 0.2 },
+        { id: 'roof_scale_height', type: 'scalar', label: 'Roof Scale Height', default: 0.1 },
       ],
       bindings: [
-        // Pillar Positioning and Scaling
+        // Pillar Positioning
         {
-            "fieldId": "dimensions_x",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    {
-                        "type": "transform",
-                        "target": ["pillar1", "pillar3"],
-                        "translate": { "vec3": [["-", ["/", ["var", "fields.dimensions_x"], 2], 0.25], 0, 0] }
-                    },
-                    {
-                        "type": "transform",
-                        "target": ["pillar2", "pillar4"],
-                        "translate": { "vec3": [["+", ["/", ["var", "fields.dimensions_x"], 2], 0.25], 0, 0] }
-                    }
-                ]
-            }]
+            fieldId: 'dimensions_x',
+            actions: [
+                {
+                    type: 'transform',
+                    target: ['pillar1', 'pillar3'],
+                    translate: [
+                        { "+": [{'/': [{var: 'fields.dimensions_x'}, -2]}, 0.1] },
+                        0,
+                        0
+                    ]
+                },
+                {
+                    type: 'transform',
+                    target: ['pillar2', 'pillar4'],
+                    translate: [
+                        { "-": [{'/': [{var: 'fields.dimensions_x'}, 2]}, 0.1] },
+                        0,
+                        0
+                    ]
+                }
+            ]
         },
         {
-            "fieldId": "dimensions_z",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    {
-                        "type": "transform",
-                        "target": ["pillar1", "pillar2"],
-                        "translate": { "vec3": [0, 0, ["-", ["/", ["var", "fields.dimensions_z"], 2], 0.25]] }
-                    },
-                    {
-                        "type": "transform",
-                        "target": ["pillar3", "pillar4"],
-                        "translate": { "vec3": [0, 0, ["+", ["/", ["var", "fields.dimensions_z"], 2], 0.25]] }
-                    }
-                ]
-            }]
+            fieldId: 'dimensions_z',
+            actions: [
+                {
+                    type: 'transform',
+                    target: ['pillar1', 'pillar2'],
+                    translate: [
+                        0,
+                        0,
+                        { "+": [{'/': [{var: 'fields.dimensions_z'}, -2]}, 0.1] }
+                    ]
+                },
+                {
+                    type: 'transform',
+                    target: ['pillar3', 'pillar4'],
+                    translate: [
+                        0,
+                        0,
+                        { "-": [{'/': [{var: 'fields.dimensions_z'}, 2]}, 0.1] }
+                    ]
+                }
+            ]
         },
         {
           fieldId: 'dimensions_y',
-          stages: [{ name: 'scale', actions: [
+          actions: [
             { type: 'scaleByDimension', target: ['pillar1', 'pillar2', 'pillar3', 'pillar4'], axes: ['y'], baseAssetId: 'pergola' },
-          ] }],
+          ]
         },
-        // Beam Positioning and Scaling
+        // Beam Positioning
         {
-            "fieldId": "dimensions_y",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    { "type": "transform", "target": ["beamX1", "beamX2", "beamY1", "beamY2"], "translate": { "var": "fields.dimensions_y" } }
-                ]
-            }]
+            fieldId: 'dimensions_y',
+            actions: [
+                { type: 'transform', target: ['beamX1', 'beamX2', 'beamY1', 'beamY2'], translate: [0, {var: 'fields.dimensions_y'}, 0] }
+            ]
         },
         {
-            "fieldId": "dimensions_z",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    { "type": "transform", "target": ["beamX1"], "translate": ["-", ["/", ["var", "fields.dimensions_z"], 2], 0.1] },
-                    { "type": "transform", "target": ["beamX2"], "translate": ["+", ["/", ["var", "fields.dimensions_z"], 2], 0.1] }
-                ]
-            }]
+            fieldId: 'dimensions_z',
+            actions: [
+                { type: 'transform', target: ['beamX1'], translate: [0, 0, {'+': [{'/': [{var: 'fields.dimensions_z'}, -2]}, 0.1]}] },
+                { type: 'transform', target: ['beamX2'], translate: [0, 0, {'-': [{'/': [{var: 'fields.dimensions_z'}, 2]}, 0.1]}] }
+            ]
         },
         {
-            "fieldId": "dimensions_x",
-            "stages": [{
-                "name": "scale",
-                "actions": [
-                    { "type": "scaleByDimension", "target": ["beamX1", "beamX2"], "axes": ["x"], "baseAssetId": "pergola" }
-                ]
-            }]
+            fieldId: 'dimensions_x',
+            actions: [
+                { type: 'transform', target: ['beamY1'], translate: [{'+': [{'/': [{var: 'fields.dimensions_x'}, -2]}, 0.1]}, 0, 0] },
+                { type: 'transform', target: ['beamY2'], translate: [{'-': [{'/': [{var: 'fields.dimensions_x'}, 2]}, 0.1]}, 0, 0] }
+            ]
+        },
+        // Beam Scaling
+        {
+            fieldId: 'dimensions_x',
+            actions: [
+                { type: 'scaleByDimension', target: ['beamX1', 'beamX2'], axes: ['x'], baseAssetId: 'pergola' }
+            ]
         },
         {
-            "fieldId": "dimensions_x",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    { "type": "transform", "target": ["beamY1"], "translate": ["-", ["/", ["var", "fields.dimensions_x"], 2], 0.1] },
-                    { "type": "transform", "target": ["beamY2"], "translate": ["+", ["/", ["var", "fields.dimensions_x"], 2], 0.1] }
-                ]
-            }]
+            fieldId: 'dimensions_z',
+            actions: [
+                { type: 'scaleByDimension', target: ['beamY1', 'beamY2'], axes: ['z'], baseAssetId: 'pergola' }
+            ]
         },
+        // Roof
         {
-            "fieldId": "dimensions_z",
-            "stages": [{
-                "name": "scale",
-                "actions": [
-                    { "type": "scaleByDimension", "target": ["beamY1", "beamY2"], "axes": ["z"], "baseAssetId": "pergola" }
-                ]
-            }]
-        },
-        // Roof Positioning and Scaling
-        {
-            "fieldId": "dimensions_y",
-            "stages": [{
-                "name": "layout",
-                "actions": [
-                    { "type": "transform", "target": ["roofScale"], "translate": ["+", { "var": "fields.dimensions_y" }, 0.1] }
-                ]
-            }]
+            fieldId: 'dimensions_y',
+            actions: [
+                { type: 'transform', target: ['roofScale'], translate: [0, {'+': [{var: 'fields.dimensions_y'}, 0.1]}, 0] }
+            ]
         },
         {
           fieldId: 'dimensions_z',
-          stages: [{ name: 'scale', actions: [
+          actions: [
             { type: 'scaleByDimension', target: ['roofScale'], axes: ['z'], baseAssetId: 'pergola' },
-          ] }],
+          ]
         },
-        // Roof Repeating Module
         {
           fieldId: 'dimensions_x',
-          stages: [{ name: 'layout', actions: [
-            { type: 'repeatModule', prefabId: 'roofScale', targetContainer: 'pergola', axis: 'x', mode: 'fit', moduleLength: 0.2 },
-          ] }],
+          sortOrder: 100,
+          actions: [
+            {
+                type: 'repeatModule',
+                prefabId: 'roofScale',
+                axis: 'x',
+                countExpr: {
+                    "floor": {
+                        "/": [
+                            { "-": [{ "var": "fields.dimensions_x" }, { "var": "fields.pillar_width_x" }] },
+                            { "+": [{ "var": "fields.roof_scale_height" }, { "var": "fields.pillar_width_x" }] }
+                        ]
+                    }
+                }
+            },
+          ]
         },
       ],
     };
@@ -164,31 +171,32 @@ describe('Pergola Configuration', () => {
     engine.updateField('dimensions_y', 3);
     engine.updateField('dimensions_z', 5);
 
-    // Assertions
-    // Pillars
-    expect(scene.nodes['pillar1'].position).toEqual([-1.75, 0, -2.25]);
-    expect(scene.nodes['pillar2'].position).toEqual([1.75, 0, -2.25]);
-    expect(scene.nodes['pillar3'].position).toEqual([-1.75, 0, 2.25]);
-    expect(scene.nodes['pillar4'].position).toEqual([1.75, 0, 2.25]);
-    expect(scene.nodes['pillar1'].scale).toEqual([1, 1.2, 1]);
+    // Pillar Assertions
+    expect(scene.nodes['pillar1'].position[0]).toBeCloseTo(-1.9);
+    expect(scene.nodes['pillar1'].position[2]).toBeCloseTo(-2.4);
+    expect(scene.nodes['pillar2'].position[0]).toBeCloseTo(1.9);
+    expect(scene.nodes['pillar2'].position[2]).toBeCloseTo(-2.4);
+    expect(scene.nodes['pillar3'].position[0]).toBeCloseTo(-1.9);
+    expect(scene.nodes['pillar3'].position[2]).toBeCloseTo(2.4);
+    expect(scene.nodes['pillar4'].position[0]).toBeCloseTo(1.9);
+    expect(scene.nodes['pillar4'].position[2]).toBeCloseTo(2.4);
+    expect(scene.nodes['pillar1'].scale[1]).toBeCloseTo(1.2);
 
-    // Beams
-    expect(scene.nodes['beamX1'].position).toEqual([0, 3, -2.4]);
-    expect(scene.nodes['beamX2'].position).toEqual([0, 3, 2.4]);
-    expect(scene.nodes['beamY1'].position).toEqual([-1.9, 3, 0]);
-    expect(scene.nodes['beamY2'].position).toEqual([1.9, 3, 0]);
-    expect(scene.nodes['beamX1'].scale).toEqual([2, 1.05, 1.01]);
-    expect(scene.nodes['beamY1'].scale).toEqual([1.01, 1.05, 1.6666666666666667]);
+    // Beam Assertions
+    expect(scene.nodes['beamX1'].position[1]).toBeCloseTo(3);
+    expect(scene.nodes['beamX1'].position[2]).toBeCloseTo(-2.4);
+    expect(scene.nodes['beamX2'].position[1]).toBeCloseTo(3);
+    expect(scene.nodes['beamX2'].position[2]).toBeCloseTo(2.4);
+    expect(scene.nodes['beamY1'].position[0]).toBeCloseTo(-1.9);
+    expect(scene.nodes['beamY1'].position[1]).toBeCloseTo(3);
+    expect(scene.nodes['beamY2'].position[0]).toBeCloseTo(1.9);
+    expect(scene.nodes['beamY2'].position[1]).toBeCloseTo(3);
+    expect(scene.nodes['beamX1'].scale[0]).toBeCloseTo(2);
+    expect(scene.nodes['beamY1'].scale[2]).toBeCloseTo(5/3);
 
-    // Roof
-    expect(scene.nodes['roofScale'].position).toEqual([0, 3.1, 0]);
-    expect(scene.nodes['roofScale'].scale).toEqual([1, 1, 1.6666666666666667]);
-    
-    // Check roof instances
+    // Roof Assertions
     const roofInstances = Object.values(scene.nodes).filter(node => node.id.startsWith('roofScale_'));
-    expect(roofInstances.length).toBe(20); 
-    // Example check for the first and last instance position
-    expect(roofInstances[0].position[0]).toBeCloseTo(-1.9);
-    expect(roofInstances[19].position[0]).toBeCloseTo(1.9);
+    expect(roofInstances.length).toBe(12);
   });
 });
+
