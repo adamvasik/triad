@@ -1,5 +1,5 @@
 import { Config } from '../types';
-import { evaluate } from '../expression/evaluator';
+import { evaluate } from '../evaluator';
 import { PricingRule } from './schema';
 
 interface PriceResult {
@@ -57,3 +57,4 @@ export class PricingEngine {
     return { total_cents, breakdown };
   }
 }
+

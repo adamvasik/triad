@@ -1,4 +1,4 @@
-import { evaluate } from '../expression/evaluator';
+import { evaluate } from '../evaluator';
 import { Expression } from '../types';
 
 describe('Expression Evaluator', () => {
@@ -65,3 +65,4 @@ describe('Expression Evaluator', () => {
     expect(evaluate({ '<': [1, 2] }, { fields: {} })).toBe(true);
     });
 });
+

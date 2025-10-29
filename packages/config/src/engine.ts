@@ -8,9 +8,17 @@ import {
   Field,
   RepeatModuleAction,
   ReflowLayoutAction,
-  StretchGeometryAction
-} from './types';
-import { evaluate } from './expression/evaluator';
+  StretchGeometryAction,
+} from "./types";
+import { evaluate } from "./evaluator";
+import { handleScaleByDimension } from "./actions/scaleByDimension";
+import { handleTransform } from "./actions/transform";
+import { handleMoveWithAnchor } from "./actions/moveWithAnchor";
+import { handleRepeatModule } from "./actions/repeatModule";
+import { handleReflowLayout } from "./actions/reflowLayout";
+import { handleStretchGeometry } from "./actions/stretchGeometry";
+import { setColor } from "./actions/setColor";
+import { setVisibility } from "./actions/setVisibility";
 
 type Vec3 = [number, number, number];
 
@@ -229,6 +237,11 @@ export class BindingEngine {
   public fields: Record<string, any> = {};
   public derived: Record<string, any> = {};
 
+  /**
+   * Creates an instance of the BindingEngine.
+   * @param config The configuration object that defines the fields, bindings, and actions.
+   * @param scene The adapter for the 3D scene that the engine will manipulate.
+   */
   constructor(public config: Config, public scene: SceneAdapter) {
     this.initializeDefaultFieldValues();
     this.applyAllBindings();
@@ -255,6 +268,11 @@ export class BindingEngine {
     this.applyAllBindings();
   }
 
+  /**
+   * Applies all bindings to the scene, based on the current field values.
+   * This method iterates through all the bindings and their stages, and executes the actions
+   * for each stage in a deterministic order.
+   */
   public applyAllBindings() {
     // Reset the scene to its initial state before applying bindings
     if ((this.scene as MockScene).reset) {
@@ -288,232 +306,33 @@ export class BindingEngine {
    */
   private execute(action: BindingAction, fieldId: string) {
     const context = { fields: this.fields, derived: this.derived };
-    switch (action.type) {
-      case 'setVisibility':
-        if (action.value !== undefined) {
-            this.scene.setVisibility(action.target, this.resolve(action.value, context));
-        }
-        break;
-      case 'setColor':
-        if (action.color !== undefined) {
-            this.scene.setColor(action.target, this.resolve(action.color, context));
-        }
-        break;
-      case 'scaleByDimension':
-        this.handleScaleByDimension(action as ScaleByDimensionAction, fieldId);
-        break;
-      case 'transform':
-        this.handleTransform(action as TransformAction);
-        break;
-      case 'moveWithAnchor':
-        this.handleMoveWithAnchor(action as MoveWithAnchorAction);
-        break;
-      case 'repeatModule':
-        this.handleRepeatModule(action as RepeatModuleAction);
-        break;
-      case 'reflowLayout':
-        this.handleReflowLayout(action as ReflowLayoutAction);
-        break;
-      case 'stretchGeometry':
-        this.handleStretchGeometry(action as StretchGeometryAction);
-        break;
-      default:
-        // In a real application, you might want better error handling here.
-        console.warn(`Unsupported action type: ${(action as any).type}`);
-        break;
-    }
-  }
+    const actionMap: Record<
+      string,
+      (action: any, scene: SceneAdapter, resolve: any) => void
+    > = {
+      setVisibility: (action, scene, resolve) =>
+        setVisibility(scene, action.target, resolve(action.value, context)),
+      setColor: (action, scene, resolve) =>
+        setColor(scene, action.target, resolve(action.color, context)),
+      scaleByDimension: (action, scene, resolve) =>
+        handleScaleByDimension.call(this, action, scene),
+      transform: (action, scene, resolve) =>
+        handleTransform.call(this, action, scene, resolve),
+      moveWithAnchor: (action, scene, resolve) =>
+        handleMoveWithAnchor(action, scene, resolve),
+      repeatModule: (action, scene, resolve) =>
+        handleRepeatModule.call(this, action, scene, resolve),
+      reflowLayout: (action, scene, resolve) =>
+        handleReflowLayout(action, scene, resolve),
+      stretchGeometry: (action, scene, resolve) =>
+        handleStretchGeometry(action, scene, resolve),
+    };
 
-  private handleStretchGeometry(action: StretchGeometryAction) {
-    const { target, axis, scaleExpr } = action;
-    const scale = this.resolve(scaleExpr) as number;
-    for (const targetId of target) {
-        this.scene.stretchNode(targetId, axis, scale);
-    }
-  }
-
-  private handleReflowLayout(action: ReflowLayoutAction) {
-    const { target, layoutMode, spacing: spacingOrExpr, footprintExpr } = action;
-    const spacing = this.resolve(spacingOrExpr || 0.2) as number;
-
-    if (layoutMode === 'linear') {
-        const totalWidth = (target.length - 1) * spacing;
-        const startOffset = -totalWidth / 2;
-
-        for (let i = 0; i < target.length; i++) {
-            const targetId = target[i];
-            const newPosition: Vec3 = [startOffset + i * spacing, 0, 0];
-            this.scene.setNodePosition(targetId, newPosition);
-        }
-    } else if (layoutMode === 'corners' && footprintExpr) {
-        const footprint = {
-            x: this.resolve(footprintExpr.x) as number,
-            z: this.resolve(footprintExpr.z) as number,
-        };
-        const halfX = footprint.x / 2;
-        const halfZ = footprint.z / 2;
-        const corners: Vec3[] = [
-            [-halfX, 0, -halfZ],
-            [halfX, 0, -halfZ],
-            [-halfX, 0, halfZ],
-            [halfX, 0, halfZ],
-        ];
-
-        for (let i = 0; i < Math.min(target.length, 4); i++) {
-            this.scene.setNodePosition(target[i], corners[i]);
-        }
-    } else if (layoutMode === 'grid' && footprintExpr) {
-        const footprint = {
-            x: this.resolve(footprintExpr.x) as number,
-            z: this.resolve(footprintExpr.z) as number,
-        };
-        const gridSpacing = this.resolve(spacingOrExpr || 1) as number;
-        const cols = Math.floor(footprint.x / gridSpacing);
-        
-        if (cols === 0) return;
-
-        let targetIndex = 0;
-        let row = 0;
-        while(targetIndex < target.length) {
-            const col = targetIndex % cols;
-            const x = -footprint.x / 2 + gridSpacing / 2 + col * gridSpacing;
-            const z = -footprint.z / 2 + gridSpacing / 2 + row * gridSpacing;
-            this.scene.setNodePosition(target[targetIndex], [x, 0, z]);
-            targetIndex++;
-            if (targetIndex % cols === 0) {
-                row++;
-            }
-        }
-    }
-  }
-
-  private handleRepeatModule(action: RepeatModuleAction) {
-    const { prefabId, axis, mode = 'fit', moduleLength: moduleLengthExpr = 0.2, spacing: initialSpacing = 0, countExpr, offsetExpr, resultKey, targetContainer } = action;
-    
-    // This is a bit of a hack to find the dimension field associated with the repeat.
-    // A more robust solution would be to have an explicit dimension field reference.
-    const dimensionField = this.config.fields.find(f => (f as any).axes?.includes(axis)) as Field | undefined;
-    if (!dimensionField) return;
-    const fieldValue = this.fields[dimensionField.id];
-
-    const moduleLength = this.resolve(moduleLengthExpr) as number;
-
-    let count = 0;
-    let spacing = this.resolve(initialSpacing) as number;
-
-    if (countExpr) {
-        count = this.resolve(countExpr);
+    const handler = actionMap[action.type];
+    if (handler) {
+      handler(action, this.scene, this.resolve.bind(this));
     } else {
-        if (mode === 'fixed' && (moduleLength + spacing) > 0) {
-            count = Math.floor(fieldValue / (moduleLength + spacing));
-        } else if (moduleLength > 0) {
-            count = Math.floor(fieldValue / moduleLength);
-        }
-    }
-    
-    if (mode === 'fit' && count > 1) {
-        spacing = (fieldValue - (count * moduleLength)) / (count - 1);
-    }
-
-    if (resultKey) {
-        this.derived[resultKey] = count;
-    }
-
-    const instances = this.scene.spawnInstances(prefabId, count);
-    
-    let baseStartOffset = 0;
-    if (mode === 'fit') {
-        baseStartOffset = -fieldValue / 2 + moduleLength / 2;
-    } else { // mode === 'fixed'
-        const totalSize = count * moduleLength + (count > 1 ? (count - 1) * spacing : 0);
-        baseStartOffset = -totalSize / 2 + moduleLength / 2;
-    }
-
-    const offset = offsetExpr ? this.resolve(offsetExpr) : 0;
-    const startOffset = baseStartOffset + offset;
-
-    for (let i = 0; i < instances.length; i++) {
-        const instance = instances[i];
-        const position = [0, 0, 0] as Vec3;
-        position[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = startOffset + i * (moduleLength + spacing);
-        this.scene.updateInstancePosition(instance.id, position);
-        if (targetContainer) {
-            this.scene.setParent(instance.id, targetContainer);
-        }
-    }
-  }
-
-  private handleScaleByDimension(action: ScaleByDimensionAction, fieldId:string) {
-    const base = this.scene.getAssetMetadata(action.baseAssetId);
-    if (!base) return;
-
-    const baseRef = base.scaleReference || { width: 1, height: 1, depth: 1 };
-    
-    for (const targetId of action.target) {
-        const node = this.scene.getNode(targetId);
-        if (node) {
-            const currentScale = [...node.scale];
-            const newScale: Vec3 = [...currentScale];
-
-            if (action.axes.includes("x")) {
-                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('x')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
-                if (fieldDef) {
-                    const fieldVal = this.fields[fieldDef.id];
-                    newScale[0] = fieldVal / (baseRef.width || 1);
-                }
-            }
-            if (action.axes.includes("y")) {
-                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('y')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
-                if (fieldDef) {
-                    const fieldVal = this.fields[fieldDef.id];
-                    newScale[1] = fieldVal / (baseRef.height || 1);
-                }
-            }
-            if (action.axes.includes("z")) {
-                const fieldDef = this.config.fields.find(f => (f as any).axes?.includes('z')) as (Field & { axes?: ('x'|'y'|'z')[] }) | undefined;
-                if (fieldDef) {
-                    const fieldVal = this.fields[fieldDef.id];
-                    newScale[2] = fieldVal / (baseRef.depth || 1);
-                }
-            }
-
-            this.scene.scaleNode(targetId, newScale, action.anchor);
-        }
-    }
-  }
-
-  private handleTransform(action: TransformAction) {
-    let translate = action.translate ? this.resolve(action.translate) : undefined;
-    const rotate = action.rotate ? this.resolve(action.rotate) : undefined;
-    const scale = action.scale ? this.resolve(action.scale) : undefined;
-    
-    if (typeof translate === 'number') {
-        translate = [translate, 0, 0];
-    }
-
-    for (const targetId of action.target) {
-        this.scene.transformNode(targetId, translate, rotate, scale, action.anchor);
-    }
-  }
-
-  private handleMoveWithAnchor(action: MoveWithAnchorAction) {
-    const fromAssetId = action.fromAnchor.split('.')[0];
-    const toAssetId = action.toAnchor.split('.')[0];
-    const fromAnchorName = action.fromAnchor.split('.')[1];
-    const toAnchorName = action.toAnchor.split('.')[1];
-
-    const fromPos = this.scene.getAnchorPosition(fromAssetId, fromAnchorName);
-    const toPos = this.scene.getAnchorPosition(toAssetId, toAnchorName);
-    const offset = action.offset ? this.resolve(action.offset) : [0, 0, 0];
-  
-    const delta: Vec3 = [
-      toPos[0] - fromPos[0] + offset[0],
-      toPos[1] - fromPos[1] + offset[1],
-      toPos[2] - fromPos[2] + offset[2],
-    ];
-  
-    for (const targetId of action.target) {
-      this.scene.moveNode(targetId, delta);
+      console.warn(`Unsupported action type: ${(action as any).type}`);
     }
   }
 

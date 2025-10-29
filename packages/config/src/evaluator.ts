@@ -1,7 +1,10 @@
-import { Expression } from './types';
+import { Expression } from '../types';
+import { sum, round, if_ as if_, clamp } from './functions';
 
 interface EvaluationContext {
   fields: Record<string, any>;
+  derived?: Record<string, any>;
+  constants?: Record<string, any>;
 }
 
 const getVariable = (path: string, context: EvaluationContext): any => {
@@ -44,7 +47,7 @@ export function evaluate(expr: Expression, context: EvaluationContext): any {
   switch (op) {
     // Arithmetic Operators
     case '+':
-      return evaluatedArgs.reduce((acc, val) => acc + val, 0);
+      return sum(...evaluatedArgs);
     case '-':
       if (evaluatedArgs.length === 1) return -evaluatedArgs[0];
       return evaluatedArgs[0] - evaluatedArgs[1];
@@ -53,6 +56,8 @@ export function evaluate(expr: Expression, context: EvaluationContext): any {
     case '/':
       if (evaluatedArgs[1] === 0) throw new Error('Division by zero is not allowed.');
       return evaluatedArgs[0] / evaluatedArgs[1];
+    case 'pow':
+        return Math.pow(evaluatedArgs[0], evaluatedArgs[1]);
 
     // Comparison Operators
     case '==':
@@ -74,8 +79,20 @@ export function evaluate(expr: Expression, context: EvaluationContext): any {
 
     // Conditional (if/then/else)
     case 'if':
-      const [condition, thenBranch, elseBranch] = evaluatedArgs;
-      return condition ? thenBranch : elseBranch;
+        return if_(evaluatedArgs[0], evaluatedArgs[1], evaluatedArgs[2]);
+
+    // Math functions
+    case 'min':
+        return Math.min(...evaluatedArgs);
+    case 'max':
+        return Math.max(...evaluatedArgs);
+    case 'round':
+        return round(evaluatedArgs[0], evaluatedArgs[1]);
+    case 'clamp':
+        return clamp(evaluatedArgs[0], evaluatedArgs[1], evaluatedArgs[2]);
+    case 'floor':
+        return Math.floor(evaluatedArgs[0]);
+
 
     default:
       throw new Error(`Unsupported operator: ${op}`);
