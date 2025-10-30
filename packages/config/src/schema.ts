@@ -90,7 +90,7 @@ export const AssetRefSchema = z.object({
       })
     )
     .optional(),
-  actions: z.array(BindingActionSchema).optional(),
+  actions: z.array(z.lazy(() => BindingActionSchema)).optional(),
 });
 
 // Field Schemas
@@ -234,6 +234,7 @@ export const BindingActionSchema = z.discriminatedUnion('type', [
   StretchGeometryActionSchema,
 ]);
 
+import { PricingRulesSchema } from './pricing/schema';
 // Binding and Config Schemas
 export const BindingSchema = z.object({
   fieldId: z.string(),
@@ -253,4 +254,5 @@ export const ConfigSchema = z.object({
   assets: z.array(AssetRefSchema).optional(),
   fields: z.array(FieldSchema),
   bindings: z.array(BindingSchema),
+  pricing: PricingRulesSchema.optional(),
 });

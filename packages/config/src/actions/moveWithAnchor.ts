@@ -22,7 +22,7 @@ export function handleMoveWithAnchor(
 
   const fromPos = scene.getAnchorPosition(fromAssetId, fromAnchorName);
   const toPos = scene.getAnchorPosition(toAssetId, toAnchorName);
-  const offset = action.offset ? resolve(action.offset) : [0, 0, 0];
+  const offset = action.offset ? resolve<Vec3>(action.offset) : ([0, 0, 0] as Vec3);
   logger.log('positions', { fromPos, toPos, offset });
 
   const delta: Vec3 = [

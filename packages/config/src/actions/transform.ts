@@ -17,10 +17,14 @@ export function handleTransform(
 ) {
   logger.log('handleTransform', { action });
   const translate = action.translate
-    ? resolve<Vec3>(action.translate)
+    ? (action.translate.map((expr) => resolve<number>(expr)) as Vec3)
     : undefined;
-  const rotate = action.rotate ? resolve<Vec3>(action.rotate) : undefined;
-  const scale = action.scale ? resolve<Vec3>(action.scale) : undefined;
+  const rotate = action.rotate
+    ? (action.rotate.map((expr) => resolve<number>(expr)) as Vec3)
+    : undefined;
+  const scale = action.scale
+    ? (action.scale.map((expr) => resolve<number>(expr)) as Vec3)
+    : undefined;
 
   for (const targetId of action.target) {
     logger.log('transformNode', {

@@ -81,7 +81,7 @@ export function handleRepeatModule(
     baseStartOffset = -totalSize / 2 + moduleLength / 2;
   }
 
-  const offset = offsetExpr ? resolve(offsetExpr) : 0;
+  const offset = offsetExpr ? resolve<number>(offsetExpr) : 0;
   const startOffset = baseStartOffset + offset;
   logger.log('offsets', { baseStartOffset, offset, startOffset });
 

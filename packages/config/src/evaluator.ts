@@ -1,4 +1,4 @@
-import { Expression } from '../types';
+import { Expression } from './types';
 import { sum, round, if_ as if_, clamp } from './functions';
 
 interface EvaluationContext {

@@ -6,6 +6,8 @@ import {
   Vec3,
   Expression,
 } from './types';
+
+export type { Vec3 };
 import { evaluate } from './evaluator';
 import { handleScaleByDimension } from './actions/scaleByDimension';
 import { handleTransform } from './actions/transform';
