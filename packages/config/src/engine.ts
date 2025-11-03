@@ -105,7 +105,11 @@ export class MockScene implements SceneAdapter {
 
   scaleNode(target: string, scale: Vec3, anchor?: string) {
     if (this.nodes[target]) {
-      this.nodes[target].scale = scale;
+      this.nodes[target].scale = [
+        this.nodes[target].scale[0] * scale[0],
+        this.nodes[target].scale[1] * scale[1],
+        this.nodes[target].scale[2] * scale[2],
+      ];
     }
   }
 
@@ -124,13 +128,19 @@ export class MockScene implements SceneAdapter {
   ) {
     if (this.nodes[target]) {
       if (translate) {
-        this.nodes[target].position = translate;
+        this.nodes[target].position[0] += translate[0];
+        this.nodes[target].position[1] += translate[1];
+        this.nodes[target].position[2] += translate[2];
       }
       if (rotate) {
-        this.nodes[target].rotation = rotate;
+        this.nodes[target].rotation[0] += rotate[0];
+        this.nodes[target].rotation[1] += rotate[1];
+        this.nodes[target].rotation[2] += rotate[2];
       }
       if (scale) {
-        this.nodes[target].scale = scale;
+        this.nodes[target].scale[0] *= scale[0];
+        this.nodes[target].scale[1] *= scale[1];
+        this.nodes[target].scale[2] *= scale[2];
       }
     }
   }

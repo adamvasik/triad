@@ -29,6 +29,14 @@ describe('Pergola Configuration', () => {
             roofScale: 'roofScale',
           },
         },
+        {
+            id: 'roofPrefab',
+            type: 'gltf',
+            url: '',
+            unit: 'm',
+            scaleReference: { width: 1, height: 1, depth: 1 },
+            namedNodes: {},
+        }
       ],
       fields: [
         { id: 'dimensions_x', type: 'scalar', label: 'Width', default: 2, axes: ['x'] },
@@ -175,7 +183,7 @@ describe('Pergola Configuration', () => {
                 actions: [
             {
                 type: 'repeatModule',
-                prefabId: 'roofScale',
+                prefabId: 'roofPrefab',
                 axis: 'x',
                 countExpr: {
                     "floor": {
@@ -213,6 +221,9 @@ describe('Pergola Configuration', () => {
     expect(scene.nodes['pillar4'].position[0]).toBeCloseTo(1.9);
     expect(scene.nodes['pillar4'].position[2]).toBeCloseTo(2.4);
     expect(scene.nodes['pillar1'].scale[1]).toBeCloseTo(1.2);
+    expect(scene.nodes['pillar2'].scale[1]).toBeCloseTo(1.2);
+    expect(scene.nodes['pillar3'].scale[1]).toBeCloseTo(1.2);
+    expect(scene.nodes['pillar4'].scale[1]).toBeCloseTo(1.2);
 
     // Beam Assertions
     expect(scene.nodes['beamX1'].position[1]).toBeCloseTo(3);
@@ -227,8 +238,9 @@ describe('Pergola Configuration', () => {
     expect(scene.nodes['beamY1'].scale[2]).toBeCloseTo(5/3);
 
     // Roof Assertions
-    const roofInstances = Object.values(scene.nodes).filter(node => node.id.startsWith('roofScale_'));
+    const roofInstances = Object.values(scene.nodes).filter(node => node.id.startsWith('roofPrefab_'));
     expect(roofInstances.length).toBe(12);
   });
 });
+
 
