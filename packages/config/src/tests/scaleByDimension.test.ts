@@ -1,64 +1,225 @@
-import { BindingEngine, MockScene } from '../engine';
-import { Config } from '../types';
+import { BindingEngine, MockScene } from "../engine";
+import { Config } from "../types";
 
-describe('BindingEngine: scaleByDimension', () => {
-  it('should scale a node based on a dimension field value', () => {
-    const config: Config = {
-      meta: { id: 'test-scale', name: 'Test Scale Config', version: '1.0' },
-      assets: [
-        {
-          id: 'pergola_base',
-          type: 'glb',
-          url: 'https://example.com/pergola.glb',
-          scaleReference: { width: 3, height: 2.5, depth: 3 },
-        },
-      ],
-      fields: [
-        {
-          id: 'width',
-          type: 'scalar',
-          label: 'Width',
-          axes: ['x'],
-          default: 3,
-        },
-      ],
-      bindings: [
-        {
-          fieldId: 'width',
-          actions: [
-            {
-              type: 'scaleByDimension',
-              target: ['frame'],
-              baseAssetId: 'pergola_base',
-              axes: ['x'],
-            },
-          ],
-        },
-      ],
-    };
+describe("BindingEngine: repeatModule action", () => {
+    it("should spawn instances with fixed spacing", () => {
+        const config: Config = {
+            meta: { id: "test", name: "Test", version: "1.0" },
+            assets: [
+                {
+                    id: "roof_seg",
+                    type: "glb",
+                    url: "http://example.com/roof_seg.glb",
+                },
+            ],
+            fields: [
+                {
+                    id: "height",
+                    type: "dimension",
+                    axes: ["y"],
+                    label: "Height",
+                    default: 3,
+                    min: 2,
+                    max: 5,
+                },
+            ],
+            bindings: [
+                {
+                    fieldId: "height",
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                spacing: 0.1,
+                                availableSpanExpr: { var: 'fields.height'},
+                                resultKey: "derived.scaleCount",
+                            },
+                        ],
+                    }]
+                },
+            ],
+        };
 
-    const scene = new MockScene(['frame'], config.assets);
-    const engine = new BindingEngine(config, scene);
+        const scene = new MockScene(["roof_container"]);
+        const engine = new BindingEngine(config, scene);
 
-    // Initial state check (optional, but good practice)
-    // The engine initializes field to default, but doesn't run bindings until updateField is called.
-    engine.updateField('width', 3);
-    expect(scene.nodes['frame'].scale).toEqual([1, 1, 1]);
+        engine.updateField("height", 5);
 
-    // Act: Update the field, which should trigger the binding
-    engine.updateField('width', 5);
+        const instances = Object.values(scene.nodes).filter((node) =>
+            node.id.startsWith("roof_seg")
+        );
+        expect(instances.length).toBe(16);
+        expect(engine.derived["derived.scaleCount"]).toBe(16);
+        expect((instances[0] as any).parent).toBe("roof_container");
+    });
 
-    // Assert: Check if the node was scaled correctly
-    expect(scene.nodes['frame'].scale[0]).toBeCloseTo(5 / 3); // 1.6667
-    expect(scene.nodes['frame'].scale[1]).toBe(1);
-    expect(scene.nodes['frame'].scale[2]).toBe(1);
+    it("should spawn instances and position them correctly according to the mathematical example", () => {
+        const config: Config = {
+            meta: { id: "pergola_v2", name: "Pergola Roof", version: "2.0" },
+            assets: [{ id: "roof_seg", type: "glb", url: "roof_seg.glb" }],
+            fields: [
+                {
+                    id: "height",
+                    type: "dimension",
+                    axes: ["y"],
+                    label: "Height (m)",
+                    default: 3,
+                    min: 2,
+                    max: 5,
+                },
+            ],
+            bindings: [
+                {
+                    fieldId: "height",
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                availableSpanExpr: { var: 'fields.height'},
+                                resultKey: "derived.scaleCount",
+                            },
+                        ],
+                    }]
+                },
+            ],
+        };
 
-    // Act: Update again to a smaller value
-    engine.updateField('width', 2);
+        const scene = new MockScene(["roof_container"]);
+        const engine = new BindingEngine(config, scene);
 
-    // Assert
-    expect(scene.nodes['frame'].scale[0]).toBeCloseTo(2 / 3); // 0.6667
-    expect(scene.nodes['frame'].scale[1]).toBe(1);
-    expect(scene.nodes['frame'].scale[2]).toBe(1);
-  });
+        engine.updateField("height", 5.0);
+
+        const instances = Object.values(scene.nodes).filter((node) =>
+            node.id.startsWith("roof_seg")
+        );
+
+        expect(instances.length).toBe(25);
+        expect(engine.derived["derived.scaleCount"]).toBe(25);
+        expect(instances[0].position[1]).toBeCloseTo(-2.4);
+        expect(instances[24].position[1]).toBeCloseTo(2.4);
+    });
+
+    it("should apply an offset expression", () => {
+        const config: Config = {
+            meta: { id: "test", name: "Test", version: "1.0" },
+            assets: [
+                {
+                    id: "roof_seg",
+                    type: "glb",
+                    url: "http://example.com/roof_seg.glb",
+                },
+            ],
+            fields: [
+                {
+                    id: "height",
+                    type: "dimension",
+                    axes: ["y"],
+                    label: "Height",
+                    default: 3,
+                    min: 2,
+                    max: 5,
+                },
+            ],
+            bindings: [
+                {
+                    fieldId: "height",
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                spacing: 0.1,
+                                availableSpanExpr: { var: 'fields.height'},
+                                offsetExpr: 1.0,
+                            },
+                        ],
+                    }]
+                },
+            ],
+        };
+
+        const scene = new MockScene(["roof_container"]);
+        const engine = new BindingEngine(config, scene);
+
+        engine.updateField("height", 5);
+
+        const instances = Object.values(scene.nodes).filter((node) =>
+            node.id.startsWith("roof_seg")
+        );
+        expect(instances.length).toBe(16);
+        expect(instances[0].position[1]).toBeCloseTo(-1.25);
+        expect(instances[15].position[1]).toBeCloseTo(3.25);
+    });
+
+    it("should spawn instances with fit spacing", () => {
+        const config: Config = {
+            meta: { id: "test", name: "Test", version: "1.0" },
+            assets: [
+                {
+                    id: "roof_seg",
+                    type: "glb",
+                    url: "http://example.com/roof_seg.glb",
+                },
+            ],
+            fields: [
+                {
+                    id: "height",
+                    type: "dimension",
+                    axes: ["y"],
+                    label: "Height",
+                    default: 3,
+                    min: 2,
+                    max: 5,
+                },
+            ],
+            bindings: [
+                {
+                    fieldId: "height",
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fit",
+                                moduleLength: 0.2,
+                                availableSpanExpr: { var: 'fields.height'},
+                            },
+                        ],
+                    }]
+                },
+            ],
+        };
+
+        const scene = new MockScene(["roof_container"]);
+        const engine = new BindingEngine(config, scene);
+
+        engine.updateField("height", 5);
+
+        const instances = Object.values(scene.nodes).filter((node) =>
+            node.id.startsWith("roof_seg")
+        );
+        expect(instances.length).toBe(25);
+        expect(instances[0].position[1]).toBeCloseTo(-2.4);
+        expect(instances[24].position[1]).toBeCloseTo(2.4);
+    });
 });

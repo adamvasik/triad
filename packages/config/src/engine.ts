@@ -319,7 +319,7 @@ export class BindingEngine {
         );
         break;
       case 'scaleByDimension':
-        handleScaleByDimension.call(this, action, this.scene);
+        handleScaleByDimension.call(this, action, this.scene, fieldId);
         break;
       case 'transform':
         handleTransform.call(

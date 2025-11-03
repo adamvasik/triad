@@ -198,6 +198,7 @@ export const RepeatModuleActionSchema = z.object({
   moduleLength: ExpressionSchema.optional(),
   spacing: ExpressionSchema.optional(),
   countExpr: ExpressionSchema.optional(),
+  availableSpanExpr: ExpressionSchema.optional(),
   offsetExpr: ExpressionSchema.optional(),
   resultKey: z.string().optional(),
 });

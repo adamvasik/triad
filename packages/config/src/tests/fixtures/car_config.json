@@ -32,38 +32,47 @@
     "bindings": [
         {
             "fieldId": "color",
-            "actions": [
-                {
-                    "type": "setColor",
-                    "target": ["body"],
-                    "color": {
-                        "var": "fields.color"
+            "stages": [{
+                "name": "finalize",
+                "actions": [
+                    {
+                        "type": "setColor",
+                        "target": ["body"],
+                        "color": {
+                            "var": "fields.color"
+                        }
                     }
-                }
-            ]
+                ]
+            }]
         },
         {
             "fieldId": "showSpoiler",
-            "actions": [
-                {
-                    "type": "setVisibility",
-                    "target": ["spoiler"],
-                    "value": {
-                        "var": "fields.showSpoiler"
+            "stages": [{
+                "name": "finalize",
+                "actions": [
+                    {
+                        "type": "setVisibility",
+                        "target": ["spoiler"],
+                        "value": {
+                            "var": "fields.showSpoiler"
+                        }
                     }
-                }
-            ]
+                ]
+            }]
         },
         {
             "fieldId": "showSpoiler",
             "when": { "==": [{ "var": "fields.showSpoiler" }, false] },
-            "actions": [
-                {
-                    "type": "setColor",
-                    "target": ["spoiler"],
-                    "color": "#000000"
-                }
-            ]
+            "stages": [{
+                "name": "finalize",
+                "actions": [
+                    {
+                        "type": "setColor",
+                        "target": ["spoiler"],
+                        "color": "#000000"
+                    }
+                ]
+            }]
         }
     ]
 }

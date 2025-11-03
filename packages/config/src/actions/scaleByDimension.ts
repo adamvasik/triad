@@ -8,13 +8,15 @@ import { logger } from '../logger';
  * This ensures that scaling is consistent and predictable.
  * @param action The scaleByDimension action configuration.
  * @param scene The scene adapter to apply the changes to.
+ * @param fieldId The ID of the field that triggered this action.
  */
 export function handleScaleByDimension(
   this: BindingEngine,
   action: ScaleByDimensionAction,
-  scene: SceneAdapter
+  scene: SceneAdapter,
+  fieldId: string
 ) {
-  logger.log('handleScaleByDimension', { action });
+  logger.log('handleScaleByDimension', { action, fieldId });
   const { target, baseAssetId, axes, anchor } = action;
   const asset = scene.getAssetMetadata(baseAssetId);
   if (!asset || !asset.scaleReference) {
@@ -22,28 +24,25 @@ export function handleScaleByDimension(
     return;
   }
 
-  const dimensionField = this.config.fields.find(
-    (f) => (f as any).axes && (f as any).axes.some((ax: any) => axes.includes(ax))
-  );
-  if (!dimensionField) {
-    logger.warn('Dimension field not found for axes', { axes });
+  const fieldValue = this.fields[fieldId];
+  if (typeof fieldValue !== 'number') {
+    logger.warn('Field value is not a number', { fieldId, fieldValue });
     return;
   }
-  const fieldValue = this.fields[dimensionField.id];
   logger.log('fieldValue', { fieldValue });
 
   const baseScale = asset.scaleReference;
   const newScale = {
     x:
-      axes.includes('x') && baseScale.width
+      axes.includes('x') && baseScale.width && baseScale.width !== 0
         ? fieldValue / baseScale.width
         : 1,
     y:
-      axes.includes('y') && baseScale.height
+      axes.includes('y') && baseScale.height && baseScale.height !== 0
         ? fieldValue / baseScale.height
         : 1,
     z:
-      axes.includes('z') && baseScale.depth
+      axes.includes('z') && baseScale.depth && baseScale.depth !== 0
         ? fieldValue / baseScale.depth
         : 1,
   };
@@ -66,3 +65,4 @@ export function handleScaleByDimension(
     scene.scaleNode(targetId, scaleVec, anchor);
   }
 }
+

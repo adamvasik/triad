@@ -184,15 +184,10 @@ describe('Pergola Configuration', () => {
             {
                 type: 'repeatModule',
                 prefabId: 'roofPrefab',
+                targetContainer: 'roofScale',
                 axis: 'x',
-                countExpr: {
-                    "floor": {
-                        "/": [
-                            { "-": [{ "var": "fields.dimensions_x" }, { "var": "fields.pillar_width_x" }] },
-                            { "+": [{ "var": "fields.roof_scale_height" }, { "var": "fields.pillar_width_x" }] }
-                        ]
-                    }
-                }
+                availableSpanExpr: { var: 'fields.dimensions_x' },
+                countExpr: 12
             },
           ]
             }]
@@ -242,5 +237,3 @@ describe('Pergola Configuration', () => {
     expect(roofInstances.length).toBe(12);
   });
 });
-
-

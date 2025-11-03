@@ -24,24 +24,19 @@ export function handleRepeatModule(
         moduleLength: moduleLengthExpr = 0.2,
         spacing: initialSpacing = 0,
         countExpr,
+        availableSpanExpr,
         offsetExpr,
         resultKey,
         targetContainer,
     } = action;
 
-    // This is a bit of a hack to find the dimension field associated with the repeat.
-    // A more robust solution would be to have an explicit dimension field reference.
-    const dimensionField = this.config.fields.find((f) =>
-        (f as any).axes?.includes(axis)
-    ) as Field | undefined;
-    if (!dimensionField) {
-        logger.warn("Dimension field not found for axis", { axis });
-        console.error("Dimension field not found for axis", { axis });
+    const fieldValue = availableSpanExpr ? resolve<number>(availableSpanExpr) : 0;
+    if (!fieldValue) {
+        logger.warn("Available span not resolved", { availableSpanExpr });
         return;
     }
-    const fieldValue = this.fields[dimensionField.id];
+
     logger.log("fieldValue", { fieldValue });
-    console.log("fieldValue", { fieldValue });
 
     const moduleLength = resolve(moduleLengthExpr) as number;
 
@@ -103,3 +98,4 @@ export function handleRepeatModule(
         }
     }
 }
+

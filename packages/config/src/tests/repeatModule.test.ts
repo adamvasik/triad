@@ -26,18 +26,22 @@ describe("BindingEngine: repeatModule action", () => {
             bindings: [
                 {
                     fieldId: "height",
-                    actions: [
-                        {
-                            type: "repeatModule",
-                            prefabId: "roof_seg",
-                            targetContainer: "roof_container",
-                            axis: "y",
-                            mode: "fixed",
-                            moduleLength: 0.2,
-                            spacing: 0.1,
-                            resultKey: "derived.scaleCount",
-                        },
-                    ],
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                spacing: 0.1,
+                                availableSpanExpr: { var: 'fields.height'},
+                                resultKey: "derived.scaleCount",
+                            },
+                        ],
+                    }]
                 },
             ],
         };
@@ -73,17 +77,21 @@ describe("BindingEngine: repeatModule action", () => {
             bindings: [
                 {
                     fieldId: "height",
-                    actions: [
-                        {
-                            type: "repeatModule",
-                            prefabId: "roof_seg",
-                            targetContainer: "roof_container",
-                            axis: "y",
-                            mode: "fixed",
-                            moduleLength: 0.2,
-                            resultKey: "derived.scaleCount",
-                        },
-                    ],
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                availableSpanExpr: { var: 'fields.height'},
+                                resultKey: "derived.scaleCount",
+                            },
+                        ],
+                    }]
                 },
             ],
         };
@@ -127,18 +135,22 @@ describe("BindingEngine: repeatModule action", () => {
             bindings: [
                 {
                     fieldId: "height",
-                    actions: [
-                        {
-                            type: "repeatModule",
-                            prefabId: "roof_seg",
-                            targetContainer: "roof_container",
-                            axis: "y",
-                            mode: "fixed",
-                            moduleLength: 0.2,
-                            spacing: 0.1,
-                            offsetExpr: 1.0,
-                        },
-                    ],
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fixed",
+                                moduleLength: 0.2,
+                                spacing: 0.1,
+                                availableSpanExpr: { var: 'fields.height'},
+                                offsetExpr: 1.0,
+                            },
+                        ],
+                    }]
                 },
             ],
         };
@@ -180,16 +192,20 @@ describe("BindingEngine: repeatModule action", () => {
             bindings: [
                 {
                     fieldId: "height",
-                    actions: [
-                        {
-                            type: "repeatModule",
-                            prefabId: "roof_seg",
-                            targetContainer: "roof_container",
-                            axis: "y",
-                            mode: "fit",
-                            moduleLength: 0.2,
-                        },
-                    ],
+                    stages: [{
+                        name: 'layout',
+                        actions: [
+                            {
+                                type: "repeatModule",
+                                prefabId: "roof_seg",
+                                targetContainer: "roof_container",
+                                axis: "y",
+                                mode: "fit",
+                                moduleLength: 0.2,
+                                availableSpanExpr: { var: 'fields.height'},
+                            },
+                        ],
+                    }]
                 },
             ],
         };
