@@ -6,12 +6,13 @@ import {
     ScaleByDimensionAction,
     RepeatModuleAction,
     ReflowLayoutAction,
+    Binding,
+    BindingAction,
 } from '@triad/config';
 import { RepeatModuleBindingEditor } from './RepeatModuleBindingEditor';
 import { LayoutBindingEditor } from './LayoutBindingEditor';
 import { ExpressionEditor } from './ExpressionEditor';
 
-type Binding = z.infer<typeof BindingSchema>;
 type Field = z.infer<typeof FieldSchema>;
 
 interface BindingEditorProps {
@@ -21,8 +22,12 @@ interface BindingEditorProps {
     onCreateBinding: (binding: Binding) => void;
 }
 
+const STAGES = ['pre', 'scale', 'layout', 'finalize'] as const;
+type StageName = typeof STAGES[number];
+
 export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, onUpdateBinding, onCreateBinding }) => {
     const [formData, setFormData] = useState<Partial<Binding> | null>(null);
+    const [selectedStage, setSelectedStage] = useState<StageName>('scale');
 
     useEffect(() => {
         setFormData(binding);
@@ -36,60 +41,50 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
             </div>
         );
     }
-
-    const handleActionChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>, actionIndex: number) => {
-        if (!formData?.actions) return;
-
-        const { name, value } = e.target;
-        const updatedActions = [...formData.actions];
-
-        let actionToUpdate;
-        if (typeof value === 'object' && value !== null) {
-            actionToUpdate = { ...updatedActions[actionIndex], ...value };
-        } else {
-            actionToUpdate = { ...updatedActions[actionIndex], [name]: value };
+    
+    const updateAction = (actionIndex: number, newActionData: Partial<BindingAction>) => {
+        if (!formData || !binding) return;
+    
+        const updatedStages = [...(formData.stages || [])];
+        let stageIndex = updatedStages.findIndex((s) => s.name === selectedStage);
+    
+        if (stageIndex === -1) {
+            updatedStages.push({ name: selectedStage, actions: [] });
+            stageIndex = updatedStages.length - 1;
         }
-
-        if (name === 'target' && typeof value === 'string') {
-            actionToUpdate.target = value.split(',').map(s => s.trim());
-        }
-
-        updatedActions[actionIndex] = actionToUpdate;
-        const updatedBinding = { ...formData, actions: updatedActions };
+    
+        const updatedActions = [...updatedStages[stageIndex].actions];
+        const currentAction = updatedActions[actionIndex] || {};
+        updatedActions[actionIndex] = { ...currentAction, ...newActionData };
+    
+        updatedStages[stageIndex] = {
+            ...updatedStages[stageIndex],
+            actions: updatedActions,
+        };
+    
+        const updatedBinding = { ...formData, stages: updatedStages };
         setFormData(updatedBinding);
-        onUpdateBinding(binding.fieldId, { actions: updatedActions });
-    };
+        onUpdateBinding(binding.fieldId, { stages: updatedStages });
+    }
 
     const handleSubActionChange = (updatedAction: any, actionIndex: number) => {
-        if (!formData?.actions) return;
-
-        const updatedActions = [...formData.actions];
-        updatedActions[actionIndex] = updatedAction;
-
-        const updatedBinding = { ...formData, actions: updatedActions };
-        setFormData(updatedBinding);
-        onUpdateBinding(binding!.fieldId, { actions: updatedActions });
+        updateAction(actionIndex, updatedAction);
     }
 
     const handleAxisChange = (axis: 'x' | 'y' | 'z', actionIndex: number) => {
-        if (!formData?.actions) return;
-        const action = formData.actions[actionIndex] as ScaleByDimensionAction;
-        if (action.type !== 'scaleByDimension') return;
+        const action = (formData?.stages?.find(s => s.name === selectedStage)?.actions?.[actionIndex]) as ScaleByDimensionAction | undefined;
+        if (action?.type !== 'scaleByDimension') return;
 
         const currentAxes = action.axes || [];
         const newAxes = currentAxes.includes(axis)
             ? currentAxes.filter((a) => a !== axis)
             : [...currentAxes, axis];
-
-        const updatedActions = [...formData.actions];
-        updatedActions[actionIndex] = { ...action, axes: newAxes };
-
-        const updatedBinding = { ...formData, actions: updatedActions };
-        setFormData(updatedBinding);
-        onUpdateBinding(binding!.fieldId, { actions: updatedActions });
+        
+        updateAction(actionIndex, { axes: newAxes });
     }
 
     const fieldIdInput = `${binding.fieldId}-trigger`;
+    const actionsForSelectedStage = formData?.stages?.find(s => s.name === selectedStage)?.actions || [];
 
     return (
         <div style={{ padding: '1rem', borderLeft: '1px solid #ccc' }}>
@@ -100,15 +95,22 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                     <input id={fieldIdInput} type="text" value={binding.fieldId} readOnly disabled />
                 </div>
 
-                {formData?.actions?.map((action, index) => {
-                    const typeId = `${binding.fieldId}-${index}-type`;
-                    const targetId = `${binding.fieldId}-${index}-target`;
+                <div style={{ marginTop: '1rem' }}>
+                    <label htmlFor={`${fieldIdInput}-stage`}>Stage:</label>
+                    <select id={`${fieldIdInput}-stage`} value={selectedStage} onChange={(e) => setSelectedStage(e.target.value as StageName)}>
+                        {STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
+                    </select>
+                </div>
+
+                {actionsForSelectedStage.map((action, index) => {
+                    const typeId = `${binding.fieldId}-${selectedStage}-${index}-type`;
+                    const targetId = `${binding.fieldId}-${selectedStage}-${index}-target`;
                     return (
                         <div key={index} style={{ border: '1px solid #eee', padding: '1rem', marginTop: '1rem' }}>
                             <h4>Action #{index + 1}</h4>
                             <div>
                                 <label htmlFor={typeId}>Action Type:</label>
-                                <select id={typeId} name="type" value={action.type} onChange={(e) => handleActionChange(e, index)}>
+                                <select id={typeId} name="type" value={action.type} onChange={(e) => updateAction(index, { type: e.target.value as any })}>
                                     <option value="setColor">Set Color</option>
                                     <option value="setVisibility">Set Visibility</option>
                                     <option value="scaleByDimension">Scale by Dimension</option>
@@ -125,15 +127,15 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                     type="text"
                                     name="target"
                                     value={(action.target || []).join(', ')}
-                                    onChange={(e) => handleActionChange(e, index)}
+                                    onChange={(e) => updateAction(index, { target: e.target.value.split(',').map(s => s.trim()) })}
                                 />
                             </div>
                             {action.type === 'setColor' && (
                                 <div>
                                     <label>Color Expression:</label>
                                     <ExpressionEditor
-                                        initialValue={typeof action.color === 'object' ? JSON.stringify(action.color, null, 2) : action.color}
-                                        onChange={(value) => handleActionChange({ target: { name: 'color', value } } as any, index)}
+                                        initialValue={typeof (action as any).color === 'object' ? JSON.stringify((action as any).color, null, 2) : (action as any).color}
+                                        onChange={(value) => updateAction(index, { color: value })}
                                     />
                                 </div>
                             )}
@@ -141,8 +143,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                 <div>
                                     <label>Visibility Expression:</label>
                                     <ExpressionEditor
-                                        initialValue={typeof action.value === 'object' ? JSON.stringify(action.value, null, 2) : action.value}
-                                        onChange={(value) => handleActionChange({ target: { name: 'value', value } } as any, index)}
+                                        initialValue={typeof (action as any).value === 'object' ? JSON.stringify((action as any).value, null, 2) : (action as any).value}
+                                        onChange={(value) => updateAction(index, { value: value })}
                                     />
                                 </div>
                             )}
@@ -153,9 +155,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="baseAssetId"
-                                            // @ts-ignore
-                                            value={action.baseAssetId || ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as ScaleByDimensionAction).baseAssetId || ''}
+                                            onChange={(e) => updateAction(index, { baseAssetId: e.target.value })}
                                         />
                                     </div>
                                     <div>
@@ -165,8 +166,7 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                                 <label key={axis} style={{ marginRight: '10px' }}>
                                                     <input
                                                         type="checkbox"
-                                                        // @ts-ignore
-                                                        checked={(action.axes || []).includes(axis)}
+                                                        checked={((action as ScaleByDimensionAction).axes || []).includes(axis as any)}
                                                         onChange={() => handleAxisChange(axis as 'x' | 'y' | 'z', index)}
                                                     />
                                                     {axis.toUpperCase()}
@@ -179,9 +179,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="anchor"
-                                            // @ts-ignore
-                                            value={action.anchor || ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as ScaleByDimensionAction).anchor || ''}
+                                            onChange={(e) => updateAction(index, { anchor: e.target.value })}
                                         />
                                     </div>
                                 </>
@@ -193,9 +192,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="translate"
-                                            // @ts-ignore
-                                            value={action.translate ? JSON.stringify(action.translate) : ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).translate ? JSON.stringify((action as any).translate) : ''}
+                                            onChange={(e) => updateAction(index, { translate: JSON.parse(e.target.value) })}
                                         />
                                     </div>
                                     <div>
@@ -203,9 +201,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="rotate"
-                                            // @ts-ignore
-                                            value={action.rotate ? JSON.stringify(action.rotate) : ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).rotate ? JSON.stringify((action as any).rotate) : ''}
+                                            onChange={(e) => updateAction(index, { rotate: JSON.parse(e.target.value) })}
                                         />
                                     </div>
                                     <div>
@@ -213,9 +210,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="scale"
-                                            // @ts-ignore
-                                            value={action.scale ? JSON.stringify(action.scale) : ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).scale ? JSON.stringify((action as any).scale) : ''}
+                                            onChange={(e) => updateAction(index, { scale: JSON.parse(e.target.value) })}
                                         />
                                     </div>
                                 </>
@@ -227,9 +223,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="fromAnchor"
-                                            // @ts-ignore
-                                            value={action.fromAnchor || ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).fromAnchor || ''}
+                                            onChange={(e) => updateAction(index, { fromAnchor: e.target.value })}
                                         />
                                     </div>
                                     <div>
@@ -237,9 +232,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="toAnchor"
-                                            // @ts-ignore
-                                            value={action.toAnchor || ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).toAnchor || ''}
+                                            onChange={(e) => updateAction(index, { toAnchor: e.target.value })}
                                         />
                                     </div>
                                     <div>
@@ -247,9 +241,8 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                         <input
                                             type="text"
                                             name="offset"
-                                            // @ts-ignore
-                                            value={action.offset ? JSON.stringify(action.offset) : ''}
-                                            onChange={(e) => handleActionChange(e, index)}
+                                            value={(action as any).offset ? JSON.stringify((action as any).offset) : ''}
+                                            onChange={(e) => updateAction(index, { offset: JSON.parse(e.target.value) })}
                                         />
                                     </div>
                                 </>

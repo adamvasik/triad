@@ -23,6 +23,7 @@ const pergolaRoofConfig: Config = {
                             "axis": "y",
                             "mode": "fit",
                             "moduleLength": 0.2,
+                            "availableSpanExpr": { "var": "fields.height" },
                             "resultKey": "derived.scaleCount"
                         }
                     ]

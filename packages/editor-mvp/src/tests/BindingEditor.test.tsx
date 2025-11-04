@@ -13,11 +13,16 @@ const fields: z.infer<typeof FieldSchema>[] = [
 
 const binding: z.infer<typeof BindingSchema> = {
   fieldId: 'field_1',
-  actions: [
+  stages: [
     {
-      type: 'setColor',
-      target: ['body'],
-      color: { var: 'fields.field_1' },
+      name: 'finalize',
+      actions: [
+        {
+          type: 'setColor',
+          target: ['body'],
+          color: { var: 'fields.field_1' },
+        },
+      ],
     },
   ],
 };
@@ -36,6 +41,8 @@ describe('BindingEditor', () => {
   it('should render the correct inputs for a binding', () => {
     render(<BindingEditor binding={binding} fields={fields} onUpdateBinding={mockUpdateBinding} onCreateBinding={mockCreateBinding} />);
     
+    fireEvent.change(screen.getByLabelText('Stage:'), { target: { value: 'finalize' } });
+
     expect(screen.getByLabelText('Field Trigger:')).toHaveValue('field_1');
     expect(screen.getByLabelText('Action Type:')).toHaveValue('setColor');
     expect(screen.getByLabelText('Target Node(s) (comma-separated):')).toHaveValue('body');
@@ -44,17 +51,21 @@ describe('BindingEditor', () => {
   it('should call onUpdateBinding when an action property is changed', () => {
     render(<BindingEditor binding={binding} fields={fields} onUpdateBinding={mockUpdateBinding} onCreateBinding={mockCreateBinding} />);
     
+    fireEvent.change(screen.getByLabelText('Stage:'), { target: { value: 'finalize' } });
     const targetInput = screen.getByLabelText('Target Node(s) (comma-separated):');
     fireEvent.change(targetInput, { target: { value: 'body, spoiler' } });
 
-    expect(mockUpdateBinding).toHaveBeenCalledWith('field_1', {
-      actions: [
-        {
-          type: 'setColor',
-          target: ['body', 'spoiler'],
-          color: { var: 'fields.field_1' },
-        },
-      ],
-    });
+    expect(mockUpdateBinding).toHaveBeenCalledWith('field_1', expect.objectContaining({
+        stages: expect.arrayContaining([
+            expect.objectContaining({
+                name: 'finalize',
+                actions: expect.arrayContaining([
+                    expect.objectContaining({
+                        target: ['body', 'spoiler']
+                    })
+                ])
+            })
+        ])
+    }));
   });
 });
