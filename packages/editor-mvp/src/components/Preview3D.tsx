@@ -1,5 +1,5 @@
-import React, { useRef, useEffect, useMemo, Suspense } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import { Canvas } from '@react-three/fiber';
 import { useGLTF, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { z } from 'zod';
@@ -132,7 +132,7 @@ class R3fSceneAdapter implements SceneAdapter {
 }
 
 const PergolaScene = ({ onLoaded, onSceneGraphInit }) => {
-  const { scene } = useGLTF('/src/tests/data/pergola.glb');
+  const { scene } = useGLTF('/pergola.glb');
   useEffect(() => {
     if (scene) {
       const nodeNames: string[] = [];
@@ -152,13 +152,13 @@ interface Preview3DProps {
 }
 
 export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues, onUpdateAsset }) => {
-  const sceneRef = useRef<THREE.Scene | null>(null);
+  const [scene, setScene] = useState<THREE.Scene | null>(null);
 
   const engine = useMemo(() => {
-    if (!sceneRef.current) return null;
-    const adapter = new R3fSceneAdapter(sceneRef.current, config);
+    if (!scene) return null;
+    const adapter = new R3fSceneAdapter(scene, config);
     return new BindingEngine(config, adapter);
-  }, [config, sceneRef.current]);
+  }, [config, scene]);
 
   useEffect(() => {
     if (engine) {
@@ -169,7 +169,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({ config, fieldValues, onUpd
   }, [fieldValues, engine]);
 
   const handleSceneLoaded = (scene: THREE.Scene) => {
-    sceneRef.current = scene;
+    setScene(scene);
   };
 
   const handleSceneGraphInit = (nodeNames: string[]) => {

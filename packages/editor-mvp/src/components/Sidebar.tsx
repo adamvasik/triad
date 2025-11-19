@@ -1,10 +1,7 @@
 import React, { useRef } from 'react';
 import { z } from 'zod';
-import { ConfigSchema, FieldSchema, BindingSchema, ColorFieldSchema } from '@triad/config';
+import { Config, Field, Binding, ConfigSchema } from '@triad/config';
 
-type Config = z.infer<typeof ConfigSchema>;
-type Field = z.infer<typeof FieldSchema>;
-type Binding = z.infer<typeof BindingSchema>;
 
 interface SidebarProps {
   config: Config;
@@ -28,7 +25,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleAddField = () => {
-    const newField: z.infer<typeof ColorFieldSchema> = {
+    const newField: Field = {
       id: `field_${Date.now()}`,
       label: 'New Field',
       type: 'color',
@@ -44,7 +41,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
     const newBinding: Binding = {
       fieldId: config.fields[0].id,
-      actions: [{ type: 'setColor', target: ['unassigned'], color: { var: `fields.${config.fields[0].id}` } }],
+      stages: [{
+        name: 'finalize',
+        actions: [{ type: 'setColor', target: ['unassigned'], color: { var: `fields.${config.fields[0].id}` } }]
+      }]
     };
     onAddBinding(newBinding);
   };
@@ -89,14 +89,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div style={{ borderRight: '1px solid #ccc', padding: '1rem', background: '#f9f9f9', display: 'flex', flexDirection: 'column' }}>
-        <div>
-            <h2 style={{marginTop: 0}}>Config Editor</h2>
-            <div style={{display: 'flex', gap: '0.5rem', marginBottom: '1rem'}}>
-                <button onClick={handleImportClick}>Import JSON</button>
-                <button onClick={handleExport}>Export JSON</button>
-                <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} accept=".json" />
-            </div>
+      <div>
+        <h2 style={{ marginTop: 0 }}>Config Editor</h2>
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+          <button onClick={handleImportClick}>Import JSON</button>
+          <button onClick={handleExport}>Export JSON</button>
+          <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} accept=".json" />
         </div>
+      </div>
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
         <h3>Fields</h3>

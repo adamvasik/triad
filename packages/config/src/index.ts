@@ -9,3 +9,6 @@ export * from './evaluator';
 
 // Export the pricing engine
 export * from './pricing/pricingEngine';
+
+// Export Schema
+export { ConfigSchema, FieldSchema, BindingSchema } from './schema';

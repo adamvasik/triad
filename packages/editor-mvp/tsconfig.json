@@ -4,11 +4,11 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "jsx": "react-jsx",
-    "types": ["jest", "@testing-library/jest-dom"],
-    "paths": {
-      "@triad/config": ["../config/src"]
-    }
+    "types": ["jest", "@testing-library/jest-dom"]
   },
   "include": ["src"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist"],
+  "references": [
+    { "path": "../config" }
+  ]
 }

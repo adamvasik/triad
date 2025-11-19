@@ -60,6 +60,15 @@ export const LiveFieldControls: React.FC<LiveFieldControlsProps> = ({ fields, fi
             <span style={{ marginLeft: '0.5rem' }}>{value} {dimField.unit || ''}</span>
           </>
         );
+    case 'number':
+        return (
+            <input
+            id={inputId}
+            type="number"
+            value={value}
+            onChange={(e) => onUpdateFieldValue(field.id, e.target.value)}
+            />
+        );
       default:
         return <span>Unsupported field type</span>;
     }
