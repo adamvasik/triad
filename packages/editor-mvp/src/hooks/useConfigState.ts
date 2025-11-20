@@ -18,6 +18,7 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
   const [fieldValues, setFieldValues] = useState<Record<string, any>>({});
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [editingType, setEditingType] = useState<'field' | 'binding' | null>(null);
+  const [selectedMeshIds, setSelectedMeshIds] = useState<string[]>([]);
 
   // Initialize field values from config defaults
   useEffect(() => {
@@ -61,20 +62,20 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
       bindings: [...prevConfig.bindings, { ...binding, stages: [] }],
     }));
   };
-  
+
   const updateBinding = (fieldId: string, updatedBinding: Partial<Binding>) => {
     setConfig((prevConfig) => ({
-        ...prevConfig,
-        bindings: prevConfig.bindings.map((b) =>
-            b.fieldId === fieldId ? { ...b, ...updatedBinding } : b
-        ),
+      ...prevConfig,
+      bindings: prevConfig.bindings.map((b) =>
+        b.fieldId === fieldId ? { ...b, ...updatedBinding } : b
+      ),
     }));
   };
 
   const updateAssetNamedNodes = (assetId: string, nodeNames: string[]) => {
     setConfig(prevConfig => ({
       ...prevConfig,
-      assets: prevConfig.assets.map(asset => {
+      assets: (prevConfig.assets || []).map(asset => {
         if (asset.id === assetId) {
           const namedNodes = nodeNames.reduce((acc, name) => {
             acc[name] = name;
@@ -85,6 +86,14 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
         return asset;
       }),
     }));
+  };
+
+  const toggleMeshSelection = (meshId: string) => {
+    setSelectedMeshIds(prev =>
+      prev.includes(meshId)
+        ? prev.filter(id => id !== meshId)
+        : [...prev, meshId]
+    );
   };
 
   const selectedField = editingType === 'field' ? config.fields.find((f) => f.id === selectedItemId) || null : null;
@@ -104,5 +113,7 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
     addBinding,
     updateBinding,
     updateAssetNamedNodes,
+    selectedMeshIds,
+    toggleMeshSelection,
   };
 };

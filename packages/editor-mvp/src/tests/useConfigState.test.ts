@@ -32,15 +32,15 @@ describe('useConfigState', () => {
     expect(result.current.config.fields).toHaveLength(1);
     expect(result.current.config.fields[0]).toEqual(newField);
   });
-  
+
   it('should update a field', () => {
     const { result } = renderHook(() => useConfigState({
-        ...initialConfig,
-        fields: [{ id: 'field_1', type: 'boolean', label: 'My Field', default: false }]
+      ...initialConfig,
+      fields: [{ id: 'field_1', type: 'boolean', label: 'My Field', default: false }]
     }));
 
     act(() => {
-        result.current.updateField('field_1', { label: 'Updated Label' });
+      result.current.updateField('field_1', { label: 'Updated Label' });
     });
 
     expect(result.current.config.fields[0].label).toBe('Updated Label');
@@ -60,12 +60,12 @@ describe('useConfigState', () => {
 
   it('should update a field value', () => {
     const { result } = renderHook(() => useConfigState({
-        ...initialConfig,
-        fields: [{ id: 'field_1', type: 'color', label: 'My Color', default: '#ffffff' }]
+      ...initialConfig,
+      fields: [{ id: 'field_1', type: 'color', label: 'My Color', default: '#ffffff' }]
     }));
 
     act(() => {
-        result.current.updateFieldValue('field_1', '#000000');
+      result.current.updateFieldValue('field_1', '#000000');
     });
 
     expect(result.current.fieldValues['field_1']).toBe('#000000');
@@ -74,15 +74,39 @@ describe('useConfigState', () => {
 
   it('should select an item for editing', () => {
     const { result } = renderHook(() => useConfigState({
-        ...initialConfig,
-        fields: [{ id: 'field_1', type: 'boolean', label: 'My Field', default: false }]
+      ...initialConfig,
+      fields: [{ id: 'field_1', type: 'boolean', label: 'My Field', default: false }]
     }));
 
     act(() => {
-        result.current.selectItem('field', 'field_1');
+      result.current.selectItem('field', 'field_1');
     });
 
     expect(result.current.editingType).toBe('field');
     expect(result.current.selectedField?.id).toBe('field_1');
+  });
+
+  it('should toggle mesh selection', () => {
+    const { result } = renderHook(() => useConfigState(initialConfig));
+
+    act(() => {
+      result.current.toggleMeshSelection('mesh_1');
+    });
+
+    expect(result.current.selectedMeshIds).toContain('mesh_1');
+
+    act(() => {
+      result.current.toggleMeshSelection('mesh_2');
+    });
+
+    expect(result.current.selectedMeshIds).toContain('mesh_1');
+    expect(result.current.selectedMeshIds).toContain('mesh_2');
+
+    act(() => {
+      result.current.toggleMeshSelection('mesh_1');
+    });
+
+    expect(result.current.selectedMeshIds).not.toContain('mesh_1');
+    expect(result.current.selectedMeshIds).toContain('mesh_2');
   });
 });

@@ -7,7 +7,7 @@ interface RepeatModuleBindingEditorProps {
 }
 
 export const RepeatModuleBindingEditor: React.FC<RepeatModuleBindingEditorProps> = ({ action, onActionChange }) => {
-    
+
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         if (name === 'countExpr') {
@@ -61,18 +61,18 @@ export const RepeatModuleBindingEditor: React.FC<RepeatModuleBindingEditorProps>
             <div>
                 <label>Module Length:</label>
                 <input
-                    type="number"
+                    type="text"
                     name="moduleLength"
-                    value={action.moduleLength || 0}
+                    value={typeof action.moduleLength === 'object' ? JSON.stringify(action.moduleLength) : String(action.moduleLength ?? '')}
                     onChange={handleInputChange}
                 />
             </div>
             <div>
                 <label>Spacing:</label>
                 <input
-                    type="number"
+                    type="text"
                     name="spacing"
-                    value={action.spacing || 0}
+                    value={typeof action.spacing === 'object' ? JSON.stringify(action.spacing) : String(action.spacing ?? '')}
                     onChange={handleInputChange}
                 />
             </div>

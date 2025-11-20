@@ -19,12 +19,12 @@ import { setColor } from './actions/setColor';
 import { setVisibility } from './actions/setVisibility';
 
 export interface SceneNode {
-    id: string;
-    visible: boolean;
-    color: string;
-    position: Vec3;
-    scale: Vec3;
-    rotation: Vec3;
+  id: string;
+  visible: boolean;
+  color: string;
+  position: Vec3;
+  scale: Vec3;
+  rotation: Vec3;
 }
 
 /**
@@ -32,15 +32,16 @@ export interface SceneNode {
  * This allows the BindingEngine to be decoupled from any specific 3D library.
  */
 export interface SceneAdapter {
+  reset(): void;
   setVisibility(targets: string[], value: boolean): void;
   setColor(targets: string[], color: string): void;
   scaleNode(target: string, scale: Vec3, anchor?: string): void;
   transformNode(
-      target: string,
-      translate?: Vec3,
-      rotate?: Vec3,
-      scale?: Vec3,
-      anchor?: string
+    target: string,
+    translate?: Vec3,
+    rotate?: Vec3,
+    scale?: Vec3,
+    anchor?: string
   ): void;
   stretchNode(target: string, axis: 'x' | 'y' | 'z', amount: number): void;
   moveNode(target: string, delta: Vec3): void;
@@ -115,16 +116,16 @@ export class MockScene implements SceneAdapter {
 
   stretchNode(target: string, axis: 'x' | 'y' | 'z', amount: number): void {
     if (this.nodes[target]) {
-        this.nodes[target].scale[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = amount;
+      this.nodes[target].scale[axis === 'x' ? 0 : axis === 'y' ? 1 : 2] = amount;
     }
   }
 
   transformNode(
-      target: string,
-      translate?: Vec3,
-      rotate?: Vec3,
-      scale?: Vec3,
-      anchor?: string
+    target: string,
+    translate?: Vec3,
+    rotate?: Vec3,
+    scale?: Vec3,
+    anchor?: string
   ) {
     if (this.nodes[target]) {
       if (translate) {
@@ -175,52 +176,52 @@ export class MockScene implements SceneAdapter {
     this.clearInstances(prefabId);
     const newInstances: SceneNode[] = [];
     for (let i = 0; i < count; i++) {
-        const id = `${prefabId}_${i}`;
-        const node = {
-            id,
-            visible: true,
-            color: '#ffffff',
-            position: [0, 0, 0] as Vec3,
-            scale: [1, 1, 1] as Vec3,
-            rotation: [0, 0, 0] as Vec3,
-        };
-        this.nodes[id] = node;
-        newInstances.push(node);
-        if (!this.instances[prefabId]) {
-            this.instances[prefabId] = [];
-        }
-        this.instances[prefabId].push(id);
+      const id = `${prefabId}_${i}`;
+      const node = {
+        id,
+        visible: true,
+        color: '#ffffff',
+        position: [0, 0, 0] as Vec3,
+        scale: [1, 1, 1] as Vec3,
+        rotation: [0, 0, 0] as Vec3,
+      };
+      this.nodes[id] = node;
+      newInstances.push(node);
+      if (!this.instances[prefabId]) {
+        this.instances[prefabId] = [];
+      }
+      this.instances[prefabId].push(id);
     }
     return newInstances;
   }
 
-    updateInstancePosition(id: string, position: Vec3): void {
-        if (this.nodes[id]) {
-            this.nodes[id].position = position;
-        }
+  updateInstancePosition(id: string, position: Vec3): void {
+    if (this.nodes[id]) {
+      this.nodes[id].position = position;
     }
+  }
 
-    clearInstances(prefabId: string): void {
-        const instanceIds = this.instances[prefabId] || [];
-        for (const id of instanceIds) {
-            delete this.nodes[id];
-        }
-        delete this.instances[prefabId];
+  clearInstances(prefabId: string): void {
+    const instanceIds = this.instances[prefabId] || [];
+    for (const id of instanceIds) {
+      delete this.nodes[id];
     }
+    delete this.instances[prefabId];
+  }
 
-    setNodePosition(id: string, position: Vec3): void {
-        if (this.nodes[id]) {
-            this.nodes[id].position = position;
-        }
+  setNodePosition(id: string, position: Vec3): void {
+    if (this.nodes[id]) {
+      this.nodes[id].position = position;
     }
+  }
 
-    setParent(childId: string, parentId: string): void {
-        // In a real implementation, this would modify the scene graph.
-        // For the mock, we can just record the parent-child relationship.
-        if (this.nodes[childId] && this.nodes[parentId]) {
-            (this.nodes[childId] as any).parent = parentId;
-        }
+  setParent(childId: string, parentId: string): void {
+    // In a real implementation, this would modify the scene graph.
+    // For the mock, we can just record the parent-child relationship.
+    if (this.nodes[childId] && this.nodes[parentId]) {
+      (this.nodes[childId] as any).parent = parentId;
     }
+  }
 }
 
 /**
@@ -269,10 +270,8 @@ export class BindingEngine {
    */
   public applyAllBindings() {
     // Reset the scene to its initial state before applying bindings
-    if ((this.scene as MockScene).reset) {
-      (this.scene as MockScene).reset();
-    }
-    
+    this.scene.reset();
+
     // Re-initialize derived values
     this.derived = {};
 

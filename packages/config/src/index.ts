@@ -11,4 +11,13 @@ export * from './evaluator';
 export * from './pricing/pricingEngine';
 
 // Export Schema
-export { ConfigSchema, FieldSchema, BindingSchema } from './schema';
+export {
+    ConfigSchema,
+    FieldSchema,
+    BindingSchema,
+    ColorFieldSchema,
+    ScalarFieldSchema,
+    BooleanFieldSchema,
+    EnumFieldSchema,
+    DimensionFieldSchema
+} from './schema';

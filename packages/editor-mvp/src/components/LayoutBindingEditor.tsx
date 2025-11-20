@@ -26,9 +26,9 @@ export const LayoutBindingEditor: React.FC<LayoutBindingEditorProps> = ({ action
             <div>
                 <label>Spacing:</label>
                 <input
-                    type="number"
+                    type="text"
                     name="spacing"
-                    value={action.spacing || 0}
+                    value={typeof action.spacing === 'object' ? JSON.stringify(action.spacing) : String(action.spacing ?? '')}
                     onChange={handleInputChange}
                 />
             </div>

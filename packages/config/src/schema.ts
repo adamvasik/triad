@@ -54,10 +54,17 @@ export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
   ])
 );
 
+export const ThemeSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  colors: z.record(z.string()), // e.g., { primary: '#ff0000', cta: '#00ff00' }
+});
+
 export const ConfigMetaSchema = z.object({
   id: z.string(),
   name: z.string(),
   version: z.string(),
+  themes: z.record(z.enum(['futuristic', 'professional', 'sleek', 'modern']), ThemeSchema).optional(),
 });
 
 export const AssetRefSchema = z.object({
@@ -102,6 +109,7 @@ export const ScalarFieldSchema = z.object({
   min: z.number().optional(),
   max: z.number().optional(),
   unit: z.string().optional(),
+  control: z.enum(['slider', 'input', 'input-slider']).optional(),
 });
 
 export const DimensionFieldSchema = z.object({
@@ -130,11 +138,18 @@ export const BooleanFieldSchema = z.object({
   default: z.boolean(),
 });
 
+export const TextureSettingsSchema = z.object({
+  minified: z.boolean().optional(),
+  swatchStyle: z.enum(['rect', 'circle']).optional(),
+});
+
 export const ColorFieldSchema = z.object({
   id: z.string(),
   type: z.literal('color'),
   label: z.string(),
   default: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid hex color format'),
+  control: z.enum(['picker', 'texture']).optional(),
+  textureSettings: TextureSettingsSchema.optional(),
 });
 
 export const FieldSchema = z.discriminatedUnion('type', [

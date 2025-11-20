@@ -12,20 +12,112 @@ import {
 import { RepeatModuleBindingEditor } from './RepeatModuleBindingEditor';
 import { LayoutBindingEditor } from './LayoutBindingEditor';
 import { ExpressionEditor } from './ExpressionEditor';
+import { FieldControl } from './FieldControl';
 
 type Field = z.infer<typeof FieldSchema>;
 
 interface BindingEditorProps {
     binding: Binding | null;
     fields: Field[];
+    fieldValue?: any;
+    availableNodes?: string[];
     onUpdateBinding: (fieldId: string, updatedBinding: Partial<Binding>) => void;
     onCreateBinding: (binding: Binding) => void;
+    onFieldValueChange?: (value: any) => void;
 }
 
 const STAGES = ['pre', 'scale', 'layout', 'finalize'] as const;
 type StageName = typeof STAGES[number];
 
-export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, onUpdateBinding, onCreateBinding }) => {
+const TargetSelector: React.FC<{
+    value: string[];
+    availableNodes: string[];
+    onChange: (value: string[]) => void;
+}> = ({ value, availableNodes, onChange }) => {
+    const [searchTerm, setSearchTerm] = useState('');
+    const [isOpen, setIsOpen] = useState(false);
+
+    const filteredNodes = availableNodes.filter(node =>
+        node.toLowerCase().includes(searchTerm.toLowerCase()) && !value.includes(node)
+    );
+
+    const addNode = (node: string) => {
+        onChange([...value, node]);
+        setSearchTerm('');
+    };
+
+    const removeNode = (node: string) => {
+        onChange(value.filter(v => v !== node));
+    };
+
+    return (
+        <div style={{ border: '1px solid #ccc', padding: '0.5rem', borderRadius: '4px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', marginBottom: '0.5rem' }}>
+                {value.map(node => (
+                    <span key={node} style={{ background: '#e0e0e0', padding: '2px 6px', borderRadius: '4px', display: 'flex', alignItems: 'center' }}>
+                        {node}
+                        <button
+                            onClick={() => removeNode(node)}
+                            style={{ marginLeft: '4px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                        >
+                            ×
+                        </button>
+                    </span>
+                ))}
+            </div>
+            <div style={{ position: 'relative' }}>
+                <input
+                    type="text"
+                    placeholder="Search nodes..."
+                    value={searchTerm}
+                    onChange={(e) => { setSearchTerm(e.target.value); setIsOpen(true); }}
+                    onFocus={() => setIsOpen(true)}
+                    style={{ width: '100%', padding: '4px' }}
+                />
+                {isOpen && searchTerm && (
+                    <ul style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 0,
+                        right: 0,
+                        background: 'white',
+                        border: '1px solid #ccc',
+                        maxHeight: '150px',
+                        overflowY: 'auto',
+                        zIndex: 10,
+                        padding: 0,
+                        margin: 0,
+                        listStyle: 'none'
+                    }}>
+                        {filteredNodes.length > 0 ? (
+                            filteredNodes.map(node => (
+                                <li
+                                    key={node}
+                                    onClick={() => { addNode(node); setIsOpen(false); }}
+                                    style={{ padding: '4px 8px', cursor: 'pointer', borderBottom: '1px solid #eee' }}
+                                >
+                                    {node}
+                                </li>
+                            ))
+                        ) : (
+                            <li style={{ padding: '4px 8px', color: '#999' }}>No matching nodes</li>
+                        )}
+                    </ul>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export const BindingEditor: React.FC<BindingEditorProps> = ({
+    binding,
+    fields,
+    fieldValue,
+    availableNodes = [],
+    onUpdateBinding,
+    onCreateBinding,
+    onFieldValueChange
+}) => {
     const [formData, setFormData] = useState<Partial<Binding> | null>(null);
     const [selectedStage, setSelectedStage] = useState<StageName>('scale');
 
@@ -41,27 +133,30 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
             </div>
         );
     }
-    
+
+    const currentField = fields.find(f => f.id === binding.fieldId);
+
     const updateAction = (actionIndex: number, newActionData: Partial<BindingAction>) => {
         if (!formData || !binding) return;
-    
+
         const updatedStages = [...(formData.stages || [])];
         let stageIndex = updatedStages.findIndex((s) => s.name === selectedStage);
-    
+
         if (stageIndex === -1) {
             updatedStages.push({ name: selectedStage, actions: [] });
             stageIndex = updatedStages.length - 1;
         }
-    
+
         const updatedActions = [...updatedStages[stageIndex].actions];
         const currentAction = updatedActions[actionIndex] || {};
-        updatedActions[actionIndex] = { ...currentAction, ...newActionData };
-    
+        // Cast to any to avoid discriminated union spread issues
+        updatedActions[actionIndex] = { ...currentAction, ...newActionData } as BindingAction;
+
         updatedStages[stageIndex] = {
             ...updatedStages[stageIndex],
             actions: updatedActions,
         };
-    
+
         const updatedBinding = { ...formData, stages: updatedStages };
         setFormData(updatedBinding);
         onUpdateBinding(binding.fieldId, { stages: updatedStages });
@@ -79,7 +174,7 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
         const newAxes = currentAxes.includes(axis)
             ? currentAxes.filter((a) => a !== axis)
             : [...currentAxes, axis];
-        
+
         updateAction(actionIndex, { axes: newAxes });
     }
 
@@ -87,9 +182,22 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
     const actionsForSelectedStage = formData?.stages?.find(s => s.name === selectedStage)?.actions || [];
 
     return (
-        <div style={{ padding: '1rem', borderLeft: '1px solid #ccc' }}>
+        <div style={{ padding: '1rem', borderLeft: '1px solid #ccc', display: 'flex', flexDirection: 'column', height: '100%' }}>
             <h2>Edit Binding for: {binding.fieldId}</h2>
-            <form>
+
+            {/* Test Binding Section */}
+            {currentField && onFieldValueChange && (
+                <div style={{ marginBottom: '1rem', padding: '1rem', background: '#f0f8ff', borderRadius: '4px', border: '1px solid #cceeff' }}>
+                    <h4 style={{ marginTop: 0 }}>Test Binding</h4>
+                    <FieldControl
+                        field={currentField}
+                        value={fieldValue}
+                        onChange={onFieldValueChange}
+                    />
+                </div>
+            )}
+
+            <form style={{ flex: 1, overflowY: 'auto' }}>
                 <div>
                     <label htmlFor={fieldIdInput}>Field Trigger:</label>
                     <input id={fieldIdInput} type="text" value={binding.fieldId} readOnly disabled />
@@ -105,6 +213,10 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                 {actionsForSelectedStage.map((action, index) => {
                     const typeId = `${binding.fieldId}-${selectedStage}-${index}-type`;
                     const targetId = `${binding.fieldId}-${selectedStage}-${index}-target`;
+
+                    // Check if action has target property
+                    const hasTarget = 'target' in action;
+
                     return (
                         <div key={index} style={{ border: '1px solid #eee', padding: '1rem', marginTop: '1rem' }}>
                             <h4>Action #{index + 1}</h4>
@@ -120,16 +232,16 @@ export const BindingEditor: React.FC<BindingEditorProps> = ({ binding, fields, o
                                     <option value="reflowLayout">Reflow Layout</option>
                                 </select>
                             </div>
-                            <div>
-                                <label htmlFor={targetId}>Target Node(s) (comma-separated):</label>
-                                <input
-                                    id={targetId}
-                                    type="text"
-                                    name="target"
-                                    value={(action.target || []).join(', ')}
-                                    onChange={(e) => updateAction(index, { target: e.target.value.split(',').map(s => s.trim()) })}
-                                />
-                            </div>
+                            {hasTarget && (
+                                <div style={{ marginTop: '0.5rem' }}>
+                                    <label htmlFor={targetId}>Target Node(s):</label>
+                                    <TargetSelector
+                                        value={(action as any).target || []}
+                                        availableNodes={availableNodes}
+                                        onChange={(newTargets) => updateAction(index, { target: newTargets })}
+                                    />
+                                </div>
+                            )}
                             {action.type === 'setColor' && (
                                 <div>
                                     <label>Color Expression:</label>

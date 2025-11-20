@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { FieldEditor } from '../components/FieldEditor';
 import { BindingEditor } from '../components/BindingEditor';
@@ -7,6 +7,9 @@ import { useConfigState } from '../hooks/useConfigState';
 import { LiveFieldControls } from '../components/LiveFieldControls';
 import { Config, BindingEngine, SceneAdapter, MockScene, PricingEngine } from '@triad/config';
 import { PricingPanel } from '../components/PricingPanel';
+import { Inspector } from '../components/Inspector';
+import { EditorLayout } from '../layouts/EditorLayout';
+import * as THREE from 'three';
 
 interface EditorAppProps {
   initialConfig?: Config;
@@ -28,11 +31,15 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
     addBinding,
     updateBinding,
     updateAssetNamedNodes,
+    selectedMeshIds,
+    toggleMeshSelection,
   } = useConfigState(initialConfig);
 
   const engineRef = useRef<BindingEngine | null>(null);
   const localSceneAdapter = useMemo(() => sceneAdapter || new MockScene(), [sceneAdapter]);
   const pricingEngine = useMemo(() => new PricingEngine(config), [config]);
+
+  const [scene, setScene] = useState<THREE.Object3D | null>(null);
 
   useEffect(() => {
     if (!engineRef.current) {
@@ -52,6 +59,8 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
     }
   }, [fieldValues, config]);
 
+  const [availableNodeNames, setAvailableNodeNames] = React.useState<string[]>([]);
+
   const renderPropertyPanel = () => {
     switch (editingType) {
       case 'field':
@@ -62,8 +71,11 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
             key={selectedBinding?.fieldId}
             binding={selectedBinding}
             fields={config.fields}
+            fieldValue={selectedBinding ? fieldValues[selectedBinding.fieldId] : undefined}
+            availableNodes={availableNodeNames}
             onUpdateBinding={updateBinding}
             onCreateBinding={addBinding}
+            onFieldValueChange={selectedBinding ? (value) => updateFieldValue(selectedBinding.fieldId, value) : undefined}
           />
         );
       default:
@@ -76,29 +88,107 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
     }
   };
 
+  const handleGenerateConfig = () => {
+    if (availableNodeNames.length === 0) {
+      alert('No model loaded or no nodes detected yet.');
+      return;
+    }
+
+    const namedNodes = availableNodeNames.reduce((acc, name) => {
+      acc[name] = name;
+      return acc;
+    }, {} as Record<string, string>);
+
+    const newConfig: Config = {
+      meta: {
+        id: 'generated_config',
+        name: 'Generated Config',
+        version: '1.0',
+      },
+      assets: [
+        {
+          id: 'model',
+          type: 'gltf',
+          url: '/pergola.glb', // Using the hardcoded URL from Preview3D for now
+          namedNodes: namedNodes,
+        },
+      ],
+      fields: [
+        { id: 'visible', type: 'boolean', label: 'Visible', default: true },
+        { id: 'scale', type: 'scalar', label: 'Scale', default: 1 },
+      ],
+      bindings: [
+        {
+          fieldId: 'visible',
+          stages: [{
+            name: 'finalize',
+            actions: [
+              { type: 'setVisibility', target: availableNodeNames, value: { var: 'fields.visible' } }
+            ]
+          }]
+        },
+        {
+          fieldId: 'scale',
+          stages: [{
+            name: 'layout', // Changed from 'transform' to 'layout' to match allowed values
+            actions: [
+              {
+                type: 'transform',
+                target: availableNodeNames,
+                scale: [{ var: 'fields.scale' }, { var: 'fields.scale' }, { var: 'fields.scale' }]
+              }
+            ]
+          }]
+        }
+      ],
+    };
+
+    setConfig(newConfig);
+  };
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr 350px', height: '100vh', gap: '1rem' }}>
-      <Sidebar
-        config={config}
-        onSelectItem={selectItem}
-        onAddField={addField}
-        onAddBinding={addBinding}
-        onLoadConfig={setConfig}
-        editingType={editingType}
-        selectedItemId={selectedField?.id || selectedBinding?.fieldId}
-      />
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: '1rem', borderBottom: '1px solid #ccc' }}>
+    <EditorLayout
+      sidebar={
+        <Sidebar
+          config={config}
+          onSelectItem={selectItem}
+          onAddField={addField}
+          onAddBinding={addBinding}
+          onLoadConfig={setConfig}
+          onGenerateConfig={handleGenerateConfig}
+          editingType={editingType}
+          selectedItemId={selectedField?.id || selectedBinding?.fieldId}
+        />
+      }
+      main={
+        <Preview3D
+          config={config}
+          fieldValues={fieldValues}
+          onUpdateAsset={updateAssetNamedNodes}
+          onModelNodesDetected={setAvailableNodeNames}
+          onSceneReady={setScene}
+        />
+      }
+      properties={
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <div style={{ padding: '1rem', borderBottom: '1px solid #ccc' }}>
             <h2>Live Controls</h2>
             <LiveFieldControls fields={config.fields} fieldValues={fieldValues} onUpdateFieldValue={updateFieldValue} />
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
             {renderPropertyPanel()}
+          </div>
         </div>
-      </div>
-      <div>
-        <Preview3D config={config} fieldValues={fieldValues} onUpdateAsset={updateAssetNamedNodes} />
-        {config.pricing && (
+      }
+      inspector={
+        <Inspector
+          scene={scene}
+          selectedNodes={selectedMeshIds}
+          onToggleNode={toggleMeshSelection}
+        />
+      }
+      bottomPanel={
+        config.pricing ? (
           <PricingPanel
             priceResult={pricingEngine.compute(
               fieldValues,
@@ -106,9 +196,9 @@ const EditorApp: React.FC<EditorAppProps> = ({ initialConfig, sceneAdapter }) =>
             )}
             currency={config.pricing.currency}
           />
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    />
   );
 };
 

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { z } from 'zod';
-import { FieldSchema, DimensionField } from '@triad/config';
+import { FieldSchema, DimensionFieldSchema } from '@triad/config';
 import { DimensionFieldEditor } from './DimensionFieldEditor';
 
 type Field = z.infer<typeof FieldSchema>;
+type DimensionField = z.infer<typeof DimensionFieldSchema>;
 
 interface FieldEditorProps {
   field: Field | null;
@@ -39,7 +40,7 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ field, onUpdateField }
   };
 
   const handleUpdate = (updated: Partial<Field>) => {
-    const updatedData = { ...formData, ...updated };
+    const updatedData = { ...formData, ...updated } as Partial<Field>;
     setFormData(updatedData);
     onUpdateField(field.id, updated);
   };
@@ -102,8 +103,8 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ field, onUpdateField }
       case 'dimension':
         return (
           <DimensionFieldEditor
-            field={formData as DimensionField}
-            onUpdate={handleUpdate}
+            field={formData as unknown as DimensionField}
+            onUpdate={handleUpdate as (u: Partial<DimensionField>) => void}
           />
         );
       default:

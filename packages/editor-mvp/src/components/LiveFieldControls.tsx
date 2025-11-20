@@ -1,6 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
-import { FieldSchema, DimensionField } from '@triad/config';
+import { FieldSchema } from '@triad/config';
 
 type Field = z.infer<typeof FieldSchema>;
 
@@ -45,29 +45,28 @@ export const LiveFieldControls: React.FC<LiveFieldControlsProps> = ({ fields, fi
           </select>
         );
       case 'dimension':
-        const dimField = field as DimensionField;
         return (
           <>
             <input
               id={inputId}
               type="range"
-              min={dimField.min}
-              max={dimField.max}
-              step={dimField.step || 1}
+              min={field.min}
+              max={field.max}
+              step={1}
               value={value}
               onChange={(e) => onUpdateFieldValue(field.id, parseFloat(e.target.value))}
             />
-            <span style={{ marginLeft: '0.5rem' }}>{value} {dimField.unit || ''}</span>
+            <span style={{ marginLeft: '0.5rem' }}>{value} {field.unit || ''}</span>
           </>
         );
-    case 'number':
+      case 'scalar':
         return (
-            <input
+          <input
             id={inputId}
             type="number"
             value={value}
-            onChange={(e) => onUpdateFieldValue(field.id, e.target.value)}
-            />
+            onChange={(e) => onUpdateFieldValue(field.id, parseFloat(e.target.value))}
+          />
         );
       default:
         return <span>Unsupported field type</span>;

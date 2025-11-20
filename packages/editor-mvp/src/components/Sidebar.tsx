@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { z } from 'zod';
 import { Config, Field, Binding, ConfigSchema } from '@triad/config';
-
+import { Button } from '../lib/ui/Button';
 
 interface SidebarProps {
   config: Config;
@@ -11,6 +11,7 @@ interface SidebarProps {
   onAddField: (field: Field) => void;
   onAddBinding: (binding: Binding) => void;
   onLoadConfig: (config: Config) => void;
+  onGenerateConfig: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -21,6 +22,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onAddField,
   onAddBinding,
   onLoadConfig,
+  onGenerateConfig,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -88,52 +90,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <div style={{ borderRight: '1px solid #ccc', padding: '1rem', background: '#f9f9f9', display: 'flex', flexDirection: 'column' }}>
-      <div>
-        <h2 style={{ marginTop: 0 }}>Config Editor</h2>
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-          <button onClick={handleImportClick}>Import JSON</button>
-          <button onClick={handleExport}>Export JSON</button>
+    <div className="sidebar">
+      <div className="sidebar-header">
+        <h2>Config Editor</h2>
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+          <Button size="sm" variant="outline" onClick={handleImportClick}>Import</Button>
+          <Button size="sm" variant="outline" onClick={handleExport}>Export</Button>
+          <Button size="sm" variant="primary" onClick={onGenerateConfig}>Generate</Button>
           <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} accept=".json" />
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto' }}>
-        <h3>Fields</h3>
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {config.fields.map((field: Field) => (
-            <li
-              key={field.id}
-              onClick={() => onSelectItem('field', field.id)}
-              style={{
-                padding: '0.5rem', cursor: 'pointer',
-                backgroundColor: editingType === 'field' && selectedItemId === field.id ? '#e0e0e0' : 'transparent',
-                borderBottom: '1px solid #eee',
-              }}
-            >
-              {field.label} ({field.type})
-            </li>
-          ))}
-        </ul>
-        <button onClick={handleAddField} style={{ marginTop: '0.5rem' }}>Add Field</button>
+      <div className="sidebar-content">
+        <div className="sidebar-section">
+          <h3>Fields</h3>
+          <ul>
+            {config.fields.map((field: Field) => (
+              <li
+                key={field.id}
+                className={editingType === 'field' && selectedItemId === field.id ? 'selected' : ''}
+                onClick={() => onSelectItem('field', field.id)}
+              >
+                <div style={{ fontWeight: 'bold' }}>{field.label}</div>
+                <div style={{ fontSize: '0.8rem', color: '#888' }}>{field.type}</div>
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" variant="secondary" onClick={handleAddField} style={{ width: '100%' }}>+ Add Field</Button>
+        </div>
 
-        <h3 style={{ marginTop: '1.5rem' }}>Bindings</h3>
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {config.bindings.map((binding: Binding, index: number) => (
-            <li
-              key={`${binding.fieldId}-${index}`}
-              onClick={() => onSelectItem('binding', binding.fieldId)}
-              style={{
-                padding: '0.5rem', cursor: 'pointer',
-                backgroundColor: editingType === 'binding' && selectedItemId === binding.fieldId ? '#e0e0e0' : 'transparent',
-                borderBottom: '1px solid #eee',
-              }}
-            >
-              Binding for: {binding.fieldId}
-            </li>
-          ))}
-        </ul>
-        <button onClick={handleAddBinding} style={{ marginTop: '0.5rem' }}>Add Binding</button>
+        <div className="sidebar-section">
+          <h3>Bindings</h3>
+          <ul>
+            {config.bindings.map((binding: Binding, index: number) => (
+              <li
+                key={`${binding.fieldId}-${index}`}
+                className={editingType === 'binding' && selectedItemId === binding.fieldId ? 'selected' : ''}
+                onClick={() => onSelectItem('binding', binding.fieldId)}
+              >
+                Binding for: <strong>{binding.fieldId}</strong>
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" variant="secondary" onClick={handleAddBinding} style={{ width: '100%' }}>+ Add Binding</Button>
+        </div>
       </div>
     </div>
   );

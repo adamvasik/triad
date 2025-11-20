@@ -4,12 +4,15 @@ import EditorApp from '../pages/EditorApp';
 import { Config } from '@triad/config';
 
 const pergolaConfig: Config = {
-  version: '1.0',
-  id: 'pergola-test',
-  name: 'Pergola Configurator',
+  meta: {
+    version: '1.0',
+    id: 'pergola-test',
+    name: 'Pergola Configurator',
+  },
   assets: [
     {
       id: 'pergola-asset',
+      type: 'gltf',
       url: '/pergola.glb',
       namedNodes: {
         'Post.TR': 'Post.TR',
@@ -27,25 +30,25 @@ const pergolaConfig: Config = {
   fields: [
     {
       id: 'width',
-      name: 'Width (m)',
-      type: 'number',
-      defaultValue: 5,
+      label: 'Width (m)',
+      type: 'scalar',
+      default: 5,
       min: 2,
       max: 10,
     },
     {
       id: 'height',
-      name: 'Height (m)',
-      type: 'number',
-      defaultValue: 3,
+      label: 'Height (m)',
+      type: 'scalar',
+      default: 3,
       min: 2.5,
       max: 4,
     },
     {
       id: 'depth',
-      name: 'Depth (m)',
-      type: 'number',
-      defaultValue: 4,
+      label: 'Depth (m)',
+      type: 'scalar',
+      default: 4,
       min: 2,
       max: 8,
     },
@@ -54,52 +57,52 @@ const pergolaConfig: Config = {
     {
       fieldId: 'width',
       stages: [{
-        name: 'scale posts',
+        name: 'layout',
         actions: [
-            { action: 'move', target: 'Post.TR', delta: [{ op: '/', args: [{ op: 'get', path: 'width' }, 2] }, 0, 0] },
-            { action: 'move', target: 'Post.TL', delta: [{ op: '/', args: [{ op: 'get', path: 'width' }, -2] }, 0, 0] },
-            { action: 'move', target: 'Post.BR', delta: [{ op: '/', args: [{ op: 'get', path: 'width' }, 2] }, 0, 0] },
-            { action: 'move', target: 'Post.BL', delta: [{ op: '/', args: [{ op: 'get', path: 'width' }, -2] }, 0, 0] },
+          { type: 'transform', target: ['Post.TR'], translate: [{ '/': [{ var: 'fields.width' }, 2] }, 0, 0] },
+          { type: 'transform', target: ['Post.TL'], translate: [{ '/': [{ var: 'fields.width' }, -2] }, 0, 0] },
+          { type: 'transform', target: ['Post.BR'], translate: [{ '/': [{ var: 'fields.width' }, 2] }, 0, 0] },
+          { type: 'transform', target: ['Post.BL'], translate: [{ '/': [{ var: 'fields.width' }, -2] }, 0, 0] },
         ]
       }]
     },
     {
-        fieldId: 'depth',
-        stages: [{
-          name: 'scale posts',
-          actions: [
-              { action: 'move', target: 'Post.TR', delta: [0, 0, { op: '/', args: [{ op: 'get', path: 'depth' }, 2] }] },
-              { action: 'move', target: 'Post.TL', delta: [0, 0, { op: '/', args: [{ op: 'get', path: 'depth' }, 2] }] },
-              { action: 'move', target: 'Post.BR', delta: [0, 0, { op: '/', args: [{ op: 'get', path: 'depth' }, -2] }] },
-              { action: 'move', target: 'Post.BL', delta: [0, 0, { op: '/', args: [{ op: 'get', path: 'depth' }, -2] }] },
-          ]
-        }]
-      },
-      {
-        fieldId: 'height',
-        stages: [{
-          name: 'scale posts',
-          actions: [
-              { action: 'stretch', target: 'Post.TR', axis: 'y', amount: { op: 'get', path: 'height' } },
-              { action: 'stretch', target: 'Post.TL', axis: 'y', amount: { op: 'get', path: 'height' } },
-              { action: 'stretch', target: 'Post.BR', axis: 'y', amount: { op: 'get', path: 'height' } },
-              { action: 'stretch', target: 'Post.BL', axis: 'y', amount: { op: 'get', path: 'height' } },
-          ]
-        }]
-      }
+      fieldId: 'depth',
+      stages: [{
+        name: 'layout',
+        actions: [
+          { type: 'transform', target: ['Post.TR'], translate: [0, 0, { '/': [{ var: 'fields.depth' }, 2] }] },
+          { type: 'transform', target: ['Post.TL'], translate: [0, 0, { '/': [{ var: 'fields.depth' }, 2] }] },
+          { type: 'transform', target: ['Post.BR'], translate: [0, 0, { '/': [{ var: 'fields.depth' }, -2] }] },
+          { type: 'transform', target: ['Post.BL'], translate: [0, 0, { '/': [{ var: 'fields.depth' }, -2] }] },
+        ]
+      }]
+    },
+    {
+      fieldId: 'height',
+      stages: [{
+        name: 'scale',
+        actions: [
+          { type: 'stretchGeometry', target: ['Post.TR'], axis: 'y', scaleExpr: { var: 'fields.height' } },
+          { type: 'stretchGeometry', target: ['Post.TL'], axis: 'y', scaleExpr: { var: 'fields.height' } },
+          { type: 'stretchGeometry', target: ['Post.BR'], axis: 'y', scaleExpr: { var: 'fields.height' } },
+          { type: 'stretchGeometry', target: ['Post.BL'], axis: 'y', scaleExpr: { var: 'fields.height' } },
+        ]
+      }]
+    }
   ],
 };
 
 describe('EditorApp Integration Test', () => {
-    it('should load the pergola config and populate named nodes', async () => {
-        render(<EditorApp initialConfig={pergolaConfig} />);
+  it('should load the pergola config and populate named nodes', async () => {
+    render(<EditorApp initialConfig={pergolaConfig} />);
 
-        // Verify that the live controls for the pergola config are rendered
-        await waitFor(() => {
-            expect(screen.getByLabelText('Width (m)')).toBeInTheDocument();
-            expect(screen.getByLabelText('Height (m)')).toBeInTheDocument();
-            expect(screen.getByLabelText('Depth (m)')).toBeInTheDocument();
-        });
+    // Verify that the live controls for the pergola config are rendered
+    await waitFor(() => {
+      expect(screen.getByLabelText('Width (m)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Height (m)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Depth (m)')).toBeInTheDocument();
     });
+  });
 });
 

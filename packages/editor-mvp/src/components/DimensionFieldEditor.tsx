@@ -1,5 +1,8 @@
 import React from 'react';
-import { DimensionField } from '@triad/config';
+import { z } from 'zod';
+import { DimensionFieldSchema } from '@triad/config';
+
+type DimensionField = z.infer<typeof DimensionFieldSchema>;
 
 interface DimensionFieldEditorProps {
   field: DimensionField;
@@ -63,28 +66,6 @@ export const DimensionFieldEditor: React.FC<DimensionFieldEditorProps> = ({ fiel
         <label htmlFor={`${field.id}-max`}>Max:</label>
         <input
           id={`${field.id}-max`}
-          type="number"
-          name="max"
-          value={field.max ?? ''}
-          onChange={handleChange}
-        />
-      </div>
-      <div>
-        <label htmlFor={`${field.id}-step`}>Step:</label>
-        <input
-          id={`${field.id}-step`}
-          type="number"
-          name="step"
-          value={field.step ?? ''}
-          onChange={handleChange}
-        />
-      </div>
-       <div>
-        <label htmlFor={`${field.id}-default`}>Default Value:</label>
-        <input
-          id={`${field.id}-default`}
-          type="number"
-          name="default"
           value={field.default}
           onChange={handleChange}
         />
