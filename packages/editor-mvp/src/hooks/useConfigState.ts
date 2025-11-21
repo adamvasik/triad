@@ -20,6 +20,11 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
   const [editingType, setEditingType] = useState<'field' | 'binding' | null>(null);
   const [selectedMeshIds, setSelectedMeshIds] = useState<string[]>([]);
 
+  // ReactFlow editor state
+  const [reactFlowEditorVisible, setReactFlowEditorVisible] = useState(false);
+  const [editingFieldForBindings, setEditingFieldForBindings] = useState<string | null>(null);
+  const [isReactFlowFullScreen, setIsReactFlowFullScreen] = useState(false);
+
   // Initialize field values from config defaults
   useEffect(() => {
     const initialValues: Record<string, any> = {};
@@ -96,6 +101,37 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
     );
   };
 
+  // ReactFlow editor functions
+  const showReactFlowEditor = (fieldId: string) => {
+    setEditingFieldForBindings(fieldId);
+    setReactFlowEditorVisible(true);
+    setIsReactFlowFullScreen(false);
+  };
+
+  const hideReactFlowEditor = () => {
+    setReactFlowEditorVisible(false);
+    setEditingFieldForBindings(null);
+    setIsReactFlowFullScreen(false);
+  };
+
+  const toggleReactFlowFullScreen = () => {
+    setIsReactFlowFullScreen(prev => !prev);
+  };
+
+  const getBindingsForField = (fieldId: string): Binding[] => {
+    return config.bindings.filter(b => b.fieldId === fieldId);
+  };
+
+  const updateBindingsForField = (fieldId: string, newBindings: Binding[]) => {
+    setConfig(prevConfig => ({
+      ...prevConfig,
+      bindings: [
+        ...prevConfig.bindings.filter(b => b.fieldId !== fieldId),
+        ...newBindings,
+      ],
+    }));
+  };
+
   const selectedField = editingType === 'field' ? config.fields.find((f) => f.id === selectedItemId) || null : null;
   const selectedBinding = editingType === 'binding' ? config.bindings.find((b) => b.fieldId === selectedItemId) || null : null;
 
@@ -115,5 +151,14 @@ export const useConfigState = (defaultConfig: Config = initialConfig) => {
     updateAssetNamedNodes,
     selectedMeshIds,
     toggleMeshSelection,
+    // ReactFlow editor
+    reactFlowEditorVisible,
+    editingFieldForBindings,
+    isReactFlowFullScreen,
+    showReactFlowEditor,
+    hideReactFlowEditor,
+    toggleReactFlowFullScreen,
+    getBindingsForField,
+    updateBindingsForField,
   };
 };

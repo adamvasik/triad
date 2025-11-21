@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { z } from 'zod';
 import { Config, Field, Binding, ConfigSchema } from '@triad/config';
 import { Button } from '../lib/ui/Button';
@@ -25,6 +25,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onGenerateConfig,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [settingNew, setSettingNew] = useState({ field: false, binding: false });
 
   const handleAddField = () => {
     const newField: Field = {
