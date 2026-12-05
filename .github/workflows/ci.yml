@@ -42,6 +42,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Validate & generate Prisma schema
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/triad?schema=public
         run: |
           pnpm --filter @triad/api exec prisma validate
           pnpm --filter @triad/api exec prisma generate
