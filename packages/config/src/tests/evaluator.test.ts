@@ -60,9 +60,57 @@ describe('Expression Evaluator', () => {
   it('should handle comparison operators', () => {
     expect(evaluate({ '==': [1, 1] }, { fields: {} })).toBe(true);
     expect(evaluate({ '==': [1, '1'] }, { fields: {} })).toBe(true);
+    expect(evaluate({ '===': [1, '1'] }, { fields: {} })).toBe(false);
     expect(evaluate({ '!=': [1, 2] }, { fields: {} })).toBe(true);
     expect(evaluate({ '>': [2, 1] }, { fields: {} })).toBe(true);
+    expect(evaluate({ '>=': [2, 2] }, { fields: {} })).toBe(true);
     expect(evaluate({ '<': [1, 2] }, { fields: {} })).toBe(true);
-    });
+    expect(evaluate({ '<=': [2, 2] }, { fields: {} })).toBe(true);
+  });
+
+  it('blocks prototype chain access via var', () => {
+    expect(evaluate({ var: 'fields.constructor' }, { fields: { x: 1 } })).toBeNull();
+    expect(evaluate({ var: 'fields.__proto__' }, { fields: { x: 1 } })).toBeNull();
+    expect(evaluate({ var: 'fields.x.toString' }, { fields: { x: 1 } })).toBeNull();
+  });
+
+  it('short-circuits if, and, or and rejects null/zero division', () => {
+    expect(
+      evaluate(
+        {
+          if: [
+            { '!=': [{ var: 'fields.x' }, 0] },
+            { '/': [10, { var: 'fields.x' }] },
+            0,
+          ],
+        },
+        { fields: { x: 0 } },
+      ),
+    ).toBe(0);
+
+    expect(
+      evaluate(
+        {
+          and: [
+            { '!=': [{ var: 'fields.x' }, 0] },
+            { '>': [{ '/': [10, { var: 'fields.x' }] }, 1] },
+          ],
+        },
+        { fields: { x: 0 } },
+      ),
+    ).toBe(false);
+
+    expect(() =>
+      evaluate({ '/': [10, { var: 'fields.missing' }] }, { fields: {} }),
+    ).toThrow(/Division by zero/);
+  });
+
+  it('enforces max expression recursion depth', () => {
+    let deep: Expression = 1;
+    for (let i = 0; i < 80; i++) {
+      deep = { '+': [deep, 1] };
+    }
+    expect(() => evaluate(deep, { fields: {} })).toThrow(/complexity limit/i);
+  });
 });
 

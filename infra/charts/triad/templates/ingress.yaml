@@ -1,0 +1,98 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "triad.fullname" . }}
+  labels:
+    {{- include "triad.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer | quote }}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.hosts.api }}
+        - {{ .Values.ingress.hosts.admin }}
+        - {{ .Values.ingress.hosts.preview }}
+      secretName: {{ .Values.ingress.tlsSecretPrefix }}
+  rules:
+    - host: {{ .Values.ingress.hosts.api }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "triad.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+    - host: {{ .Values.ingress.hosts.admin }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "triad.fullname" . }}-admin-ui
+                port:
+                  number: 80
+    - host: {{ .Values.ingress.hosts.preview }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "triad.fullname" . }}-preview-ui
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "triad.fullname" . }}-api-rewrite
+  labels:
+    {{- include "triad.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer | quote }}
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /v1/$2
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.hosts.admin }}
+        - {{ .Values.ingress.hosts.preview }}
+      secretName: {{ .Values.ingress.tlsSecretPrefix }}
+  rules:
+    - host: {{ .Values.ingress.hosts.admin }}
+      http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ include "triad.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+    - host: {{ .Values.ingress.hosts.preview }}
+      http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ include "triad.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+{{- end }}

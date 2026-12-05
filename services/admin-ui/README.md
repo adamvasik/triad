@@ -1,108 +1,58 @@
-# React + TypeScript + Vite
+# Triad Admin Studio (`@triad/admin`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Multi-tenant React 19 + TypeScript + Tailwind CSS studio and commercial landing application for managing 3D product configurators, assets, pricing rules, custom domains, leads, quotes, billing, and organization settings.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Key Features
 
-## React Compiler
+- **Commercial Landing & Interactive Preview (`src/pages/HomePage.tsx`)** — Showcases platform capabilities, embeds an interactive 3D pergola configurator preview, and provides a pre-filled licensing inquiry brief builder.
+- **Visual 3D Configurator Studio (`src/pages/EditorPage.tsx`)** — Integrates `@triad/editor-mvp` so tenants can upload `.glb` assets, inspect 3D scene nodes, visually bind fields to 3D actions, and test live pricing.
+- **Tenant Operations Dashboard** — Dedicated views for Assets (`AssetsPage`), Leads (`LeadsPage`), Quotes (`QuotesPage`), Pricing Settings (`PricingSettingsPage`), Billing (`BillingPage`), and Account / Webhook / API Key / OIDC SSO Settings (`AccountSettingsPage`).
 
-The React Compiler is currently not compatible with SWC. See [this issue](https://github.com/vitejs/vite-plugin-react/issues/428) for tracking the progress.
+---
 
-## Expanding the ESLint configuration
+## Authentication Architecture
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+This application uses a token-based authentication system with an in-memory access token and an `HttpOnly` refresh token cookie:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1. **Sign-in / Sign-up** — Credentials are submitted to `@triad/api`.
+2. **Token Issuance** — The API returns a short-lived RS256 access token and sets `HttpOnly` refresh token and CSRF cookies.
+3. **In-Memory Storage** — The access token is kept strictly in memory inside `src/api/apiClient.ts` (never stored in `localStorage` or `sessionStorage`).
+4. **Authenticated Requests** — `apiClient` injects the `Authorization: Bearer` header automatically.
+5. **Single-Flight Token Refresh** — On `401 Unauthorized`, concurrent failed requests queue behind a single refresh call (`X-CSRF-Token` double-submit) and retry once a fresh access token is issued.
+6. **Session Restoration & Sign-out** — On startup, the app attempts session restoration via the refresh endpoint; signing out clears the in-memory token and revokes the server session.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Environment Variables
+
+Copy `services/admin-ui/.env.example` to `services/admin-ui/.env.local`:
+
+```env
+VITE_PREVIEW_ORIGIN=http://localhost:3001
+VITE_LICENSING_EMAIL=adamvsk.b@gmail.com
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Commands
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Run from the repository root:
+
+```bash
+# Start dev server (http://localhost:3000)
+pnpm --filter @triad/admin dev
+
+# Type-check & production Vite build
+pnpm --filter @triad/admin build
+
+# Run Jest unit tests
+pnpm --filter @triad/admin test
 ```
 
-## Authentication
+---
 
-This application uses a token-based authentication system with an in-memory access token and an `httpOnly` refresh token cookie.
+## License
 
-### Flow
-
-1.  **Sign-in/Sign-up**: The user provides credentials, and the application sends them to the API.
-2.  **Token Issuance**: The API returns an access token and sets a secure, `httpOnly` refresh token cookie.
-3.  **In-Memory Storage**: The access token is stored in memory in the `apiClient`. It is never stored in `localStorage` or `sessionStorage`.
-4.  **Authenticated Requests**: The `apiClient` automatically injects the access token into the `Authorization` header for all outgoing requests.
-5.  **Token Refresh**: If a request returns a 401 Unauthorized error, the `apiClient` automatically attempts to refresh the access token by sending the refresh token cookie to a dedicated endpoint.
-6.  **Single-Flight Refresh**: If multiple requests fail simultaneously, only one refresh request is sent. All other failed requests are queued and retried after a new access token is obtained.
-7.  **Session Restoration**: On application load, the application attempts to restore the session by calling the refresh endpoint.
-8.  **Sign-out**: When the user signs out, the in-memory access token is cleared. The server is responsible for invalidating the refresh token.
-
-### Local Testing
-
-To test the authentication flow locally, you will need to have the corresponding backend service and the PostgreSQL database running.
-
-1.  **Start the database:**
-    ```bash
-    docker compose -f ../../infra/docker-compose.yml up -d postgres
-    ```
-
-2.  **Start the backend API:**
-    ```bash
-    cd ../api
-    npm run start:dev
-    ```
-
-3.  **Start the admin UI:**
-    ```bash
-    npm run dev
-    ```
+Governed by the root [Triad Source-Available Evaluation License](../../LICENSE). Commercial licensing terms are available in [COMMERCIAL_LICENSE.md](../../COMMERCIAL_LICENSE.md).

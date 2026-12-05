@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { joinOrganization, createOrganization } from '../api/apiClient';
+import { TriadLogo } from '../components/TriadLogo';
 
 const SetupAccountPage: React.FC = () => {
   const [step, setStep] = useState(1);
@@ -45,17 +46,17 @@ const SetupAccountPage: React.FC = () => {
   const renderStepOne = () => (
     <div className="text-center">
       <h2 className="text-2xl font-heading mb-4">Welcome, {user?.firstName}!</h2>
-      <p className="text-neutral-500 mb-8">Let's get your account set up. Are you joining an existing organization or creating a new one?</p>
-      <div className="flex justify-center gap-4">
+      <p className="text-neutral-500 mb-6 sm:mb-8">Let's get your account set up. Are you joining an existing organization or creating a new one?</p>
+      <div className="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4">
         <button
           onClick={() => handleSelectOption(true)}
-          className="bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg"
+          className="w-full sm:w-auto bg-primary hover:bg-primary-dark text-white font-bold py-2.5 px-4 rounded-lg"
         >
           I have an invitation code
         </button>
         <button
           onClick={() => handleSelectOption(false)}
-          className="bg-secondary hover:bg-secondary-dark text-white font-bold py-2 px-4 rounded-lg"
+          className="w-full sm:w-auto bg-secondary hover:bg-secondary-dark text-white font-bold py-2.5 px-4 rounded-lg"
         >
           Create a new organization
         </button>
@@ -113,8 +114,11 @@ const SetupAccountPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
-      <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-md">
+    <div className="flex items-center justify-center py-4 sm:py-8">
+      <div className="max-w-md w-full bg-white p-5 sm:p-8 rounded-lg shadow-md">
+        <div className="flex justify-center mb-6">
+          <TriadLogo size="sm" />
+        </div>
         {/* Stepper placeholder */}
         <div className="mb-8">
             <div className="flex items-center">

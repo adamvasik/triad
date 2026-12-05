@@ -1,9 +1,8 @@
-const SubscribePage = () => {
-  return (
-    <div>
-      <h1 className="text-3xl font-bold">Subscribe Page</h1>
-    </div>
-  );
+import React from 'react';
+import BillingPage from './BillingPage';
+
+const SubscribePage: React.FC = () => {
+  return <BillingPage />;
 };
 
 export default SubscribePage;

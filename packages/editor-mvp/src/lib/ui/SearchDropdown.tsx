@@ -80,14 +80,16 @@ export const SearchDropdown: React.FC<SearchDropdownProps> = ({
                     aria-haspopup="listbox"
                     aria-expanded={isOpen}
                 >
-                    <span>{selectedOption ? selectedOption.label : placeholder}</span>
+                    <span className="ui-dropdown-trigger-label">
+                        {selectedOption ? selectedOption.label : placeholder}
+                    </span>
                     <span style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                         ▼
                     </span>
                 </div>
                 {isOpen && (
-                    <div className="ui-dropdown-menu" role="listbox">
-                        <div className="p-2 border-b border-gray-200">
+                    <div className="ui-dropdown-menu" role="listbox" style={{ overflow: 'hidden' }}>
+                        <div style={{ borderBottom: '1px solid var(--ui-border)' }}>
                             <input
                                 ref={inputRef}
                                 type="text"

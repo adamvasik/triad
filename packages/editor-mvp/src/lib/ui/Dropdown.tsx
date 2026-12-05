@@ -57,7 +57,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
                     aria-haspopup="listbox"
                     aria-expanded={isOpen}
                 >
-                    <span>{selectedOption ? selectedOption.label : placeholder}</span>
+                    <span className="ui-dropdown-trigger-label">
+                        {selectedOption ? selectedOption.label : placeholder}
+                    </span>
                     <span style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                         ▼
                     </span>

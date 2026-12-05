@@ -1,158 +1,82 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Triad Core API (`@triad/api`)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
-
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/en/) (v18 or higher)
-- [pnpm](https://pnpm.io/)
-- [Docker](https://www.docker.com/)
-
-### 1. Install Dependencies
-
-```bash
-pnpm install
-```
-
-### 2. Set Up Environment Variables
-
-Copy the `.env.example` file to `.env.local`:
-
-```bash
-cp .env.example .env.local
-```
-
-### 3. Generate JWT Keys
-
-Generate the private and public keys for JWT authentication:
-
-```bash
-mkdir keys
-openssl genpkey -algorithm RSA -out keys/private_key.pem -pkeyopt rsa_keygen_bits:2048
-openssl rsa -pubout -in keys/private_key.pem -out keys/public_key.pem
-```
-
-Update the `JWT_PRIVATE_KEY_PATH` and `JWT_PUBLIC_KEY_PATH` in your `.env.local` file to point to the generated keys.
-
-### 4. Start the Database
-
-Start the PostgreSQL database using Docker:
-
-```bash
-docker compose -f infra/docker-compose.yml up -d
-```
-
-### 5. Apply Database Migrations
-
-Apply the database schema to your local database:
-
-```bash
-pnpm exec prisma db push --accept-data-loss
-```
-
-## Project setup
-
-```bash
-$ yarn install
-```
-
-## Compile and run the project
-
-```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Multi-tenant NestJS + Prisma REST API powering authentication, organizations, 3D configurator definitions, S3/MinIO asset pipelines, custom domain TLS provisioning, leads, server-authoritative quotes, Stripe billing, and enterprise OIDC SSO.
 
 ---
 
-## Authentication Endpoints
+## Core Modules
 
-- `POST /auth/signup` - Registers a new user.
-- `POST /auth/login` - Logs in a user and returns an access token and refresh token cookie.
-- `POST /auth/refresh` - Refreshes the access token using the refresh token cookie.
-- `POST /auth/logout` - Logs out the user and invalidates their session.
-- `GET /auth/me` - Retrieves the currently authenticated user's profile.
+- **Auth & Security (`src/modules/auth/`)** — Argon2 password hashing, RS256 JWT access tokens, rotating `HttpOnly` refresh tokens with reuse detection, CSRF double-submit cookies, TOTP MFA (AES-encrypted secrets), and scoped API keys. See [Auth Module Docs](src/modules/auth/README.md).
+- **Organizations & RBAC (`src/modules/organization/`)** — Multi-tenant workspaces, member invitations, HMAC webhook secrets (`whsec_*`), and role-based guards (`OWNER`, `ADMIN`, `MEMBER`, `BILLING`).
+- **Configs & Versioning (`src/modules/configs/`)** — Zod-validated 3D DSL configurations (`@triad/config`), draft/publish lifecycle, and immutable `ConfigVersion` history.
+- **Assets & Storage (`src/modules/assets/`, `src/modules/storage/`)** — Presigned S3/MinIO uploads and derived artifact tracking (`GLB`, `USDZ`, thumbnails).
+- **Domains & TLS (`src/modules/domains/`)** — DNS TXT/CNAME verification and automated Kubernetes `cert-manager` `Certificate` reconciliation (`HostTenantMiddleware` prevents host-header spoofing).
+- **Leads, Authoritative Quotes & Public Embeds (`src/modules/leads/`, `src/modules/quotes/`, `src/modules/public/`)** — Server-side pricing computation via `@triad/config`, immutable `configSnapshot`/`fieldsSnapshot` persistence, PDF generation queuing, webhook delivery, and Cloudflare Turnstile bot protection.
+- **Billing, SSO, Analytics & Audit (`src/modules/billing/`, `src/modules/sso/`, `src/modules/analytics/`, `src/modules/audit/`)** — Stripe subscriptions & idempotent webhooks, OIDC SSO connections, funnel telemetry, and tenant audit trails.
+
+---
+
+## Local Setup
+
+1. **Install dependencies** from the monorepo root:
+   ```bash
+   pnpm install
+   ```
+
+2. **Configure environment variables**:
+   ```bash
+   cp services/api/.env.example services/api/.env.local
+   ```
+
+3. **Generate RS256 JWT keys** (stored under `services/api/keys/`, which is gitignored):
+   ```bash
+   mkdir -p services/api/keys
+   openssl genpkey -algorithm RSA -out services/api/keys/jwt-private.pem -pkeyopt rsa_keygen_bits:2048
+   openssl rsa -pubout -in services/api/keys/jwt-private.pem -out services/api/keys/jwt-public.pem
+   ```
+   Set in `services/api/.env.local`:
+   ```env
+   JWT_PRIVATE_KEY_PATH=./keys/jwt-private.pem
+   JWT_PUBLIC_KEY_PATH=./keys/jwt-public.pem
+   ```
+
+4. **Start backing services** (PostgreSQL, Redis, MinIO):
+   ```bash
+   docker compose -f infra/docker-compose.yml up -d postgres redis minio
+   ```
+   > **Docker Hub Rate-Limit Tip:** If you hit Docker Hub pull rate limits locally, you can temporarily swap base images in `infra/docker-compose.yml` to public mirrors (`public.ecr.aws/docker/library/postgres:15-alpine`, `public.ecr.aws/docker/library/redis:7-alpine`, `quay.io/minio/minio`, `public.ecr.aws/docker/library/nginx:1.25-alpine`).
+
+5. **Run Prisma migrations and seed demo data**:
+   ```bash
+   pnpm --filter @triad/api exec prisma migrate deploy
+   pnpm --filter @triad/api exec ts-node prisma/seed.ts
+   ```
+
+---
+
+## Commands
+
+Run from the repository root:
+
+```bash
+# Build shared workspace packages first if not already built
+pnpm run build:packages
+
+# Start API in watch mode (http://localhost:4000)
+pnpm --filter @triad/api start:dev
+
+# Production build
+pnpm --filter @triad/api build
+
+# Unit tests
+pnpm --filter @triad/api test
+
+# End-to-end tests
+pnpm --filter @triad/api test:e2e
+```
+
+---
+
+## License
+
+Governed by the root [Triad Source-Available Evaluation License](../../LICENSE). Commercial licensing terms are available in [COMMERCIAL_LICENSE.md](../../COMMERCIAL_LICENSE.md).

@@ -11,11 +11,16 @@ export type Expression =
   | { '-': Expression[] }
   | { '*': Expression[] }
   | { '/': Expression[] }
+  | { '%': Expression[] }
   | { pow: Expression[] }
   | { '==': Expression[] }
   | { '!=': Expression[] }
+  | { '===': Expression[] }
+  | { '!==': Expression[] }
   | { '>': Expression[] }
+  | { '>=': Expression[] }
   | { '<': Expression[] }
+  | { '<=': Expression[] }
   | { and: Expression[] }
   | { or: Expression[] }
   | { not: Expression[] }
@@ -24,7 +29,25 @@ export type Expression =
   | { max: Expression[] }
   | { round: Expression[] }
   | { clamp: Expression[] }
-  | { floor: Expression[] };
+  | { floor: Expression[] }
+  | { ceil: Expression[] }
+  | { abs: Expression[] };
+
+const isSafeUrl = (value: string): boolean => {
+  const trimmed = value.trim().toLowerCase();
+  if (
+    trimmed.startsWith('javascript:') ||
+    trimmed.startsWith('vbscript:') ||
+    trimmed.startsWith('data:text/html')
+  ) {
+    return false;
+  }
+  return true;
+};
+
+const SafeUrlStringSchema = z
+  .string()
+  .refine(isSafeUrl, 'Unsafe URL protocol is not allowed');
 
 export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
   z.union([
@@ -37,11 +60,16 @@ export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
     z.object({ '-': z.array(ExpressionSchema) }),
     z.object({ '*': z.array(ExpressionSchema) }),
     z.object({ '/': z.array(ExpressionSchema) }),
+    z.object({ '%': z.array(ExpressionSchema) }),
     z.object({ pow: z.array(ExpressionSchema) }),
     z.object({ '==': z.array(ExpressionSchema) }),
     z.object({ '!=': z.array(ExpressionSchema) }),
+    z.object({ '===': z.array(ExpressionSchema) }),
+    z.object({ '!==': z.array(ExpressionSchema) }),
     z.object({ '>': z.array(ExpressionSchema) }),
+    z.object({ '>=': z.array(ExpressionSchema) }),
     z.object({ '<': z.array(ExpressionSchema) }),
+    z.object({ '<=': z.array(ExpressionSchema) }),
     z.object({ and: z.array(ExpressionSchema) }),
     z.object({ or: z.array(ExpressionSchema) }),
     z.object({ not: z.array(ExpressionSchema) }),
@@ -51,6 +79,8 @@ export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
     z.object({ round: z.array(ExpressionSchema) }),
     z.object({ clamp: z.array(ExpressionSchema) }),
     z.object({ floor: z.array(ExpressionSchema) }),
+    z.object({ ceil: z.array(ExpressionSchema) }),
+    z.object({ abs: z.array(ExpressionSchema) }),
   ])
 );
 
@@ -58,6 +88,21 @@ export const ThemeSchema = z.object({
   id: z.string(),
   name: z.string(),
   colors: z.record(z.string()), // e.g., { primary: '#ff0000', cta: '#00ff00' }
+});
+
+export const StyleSchema = z.object({
+  logo: SafeUrlStringSchema.optional(),
+  primaryColor: z.string().optional(),
+  accentColor: z.string().optional(),
+  backgroundColor: z.string().optional(),
+  layoutMode: z.enum(['sidebar', 'stepper', 'scroll', 'wizard']).optional(),
+  showPrice: z.boolean().optional(),
+  allowQuote: z.boolean().optional(),
+  allowAddToCart: z.boolean().optional(),
+  showShareButton: z.boolean().optional(),
+  defaultLocale: z.string().optional(),
+  allowedEmbedOrigins: z.array(z.string()).optional(),
+  enableAR: z.boolean().optional(),
 });
 
 export const ConfigMetaSchema = z.object({
@@ -70,7 +115,9 @@ export const ConfigMetaSchema = z.object({
 export const AssetRefSchema = z.object({
   id: z.string(),
   type: z.string(),
-  url: z.string(),
+  url: SafeUrlStringSchema,
+  usdzUrl: SafeUrlStringSchema.optional(),
+  thumbnailUrl: SafeUrlStringSchema.optional(),
   unit: z.string().optional(),
   scaleReference: z
     .object({
@@ -108,8 +155,13 @@ export const ScalarFieldSchema = z.object({
   default: z.number(),
   min: z.number().optional(),
   max: z.number().optional(),
+  step: z.number().optional(),
   unit: z.string().optional(),
   control: z.enum(['slider', 'input', 'input-slider']).optional(),
+  section: z.string().optional(),
+  stepGroup: z.string().optional(),
+  description: z.string().optional(),
+  visibilityRule: ExpressionSchema.optional(),
 });
 
 export const DimensionFieldSchema = z.object({
@@ -119,8 +171,13 @@ export const DimensionFieldSchema = z.object({
   default: z.number(),
   min: z.number().optional(),
   max: z.number().optional(),
+  step: z.number().optional(),
   unit: z.string().optional(),
   axes: z.array(z.enum(['x', 'y', 'z'])),
+  section: z.string().optional(),
+  stepGroup: z.string().optional(),
+  description: z.string().optional(),
+  visibilityRule: ExpressionSchema.optional(),
 });
 
 export const EnumFieldSchema = z.object({
@@ -129,6 +186,10 @@ export const EnumFieldSchema = z.object({
   label: z.string(),
   options: z.array(z.string()),
   default: z.string(),
+  section: z.string().optional(),
+  stepGroup: z.string().optional(),
+  description: z.string().optional(),
+  visibilityRule: ExpressionSchema.optional(),
 });
 
 export const BooleanFieldSchema = z.object({
@@ -136,6 +197,10 @@ export const BooleanFieldSchema = z.object({
   type: z.literal('boolean'),
   label: z.string(),
   default: z.boolean(),
+  section: z.string().optional(),
+  stepGroup: z.string().optional(),
+  description: z.string().optional(),
+  visibilityRule: ExpressionSchema.optional(),
 });
 
 export const TextureSettingsSchema = z.object({
@@ -150,6 +215,10 @@ export const ColorFieldSchema = z.object({
   default: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Invalid hex color format'),
   control: z.enum(['picker', 'texture']).optional(),
   textureSettings: TextureSettingsSchema.optional(),
+  section: z.string().optional(),
+  stepGroup: z.string().optional(),
+  description: z.string().optional(),
+  visibilityRule: ExpressionSchema.optional(),
 });
 
 export const FieldSchema = z.discriminatedUnion('type', [
@@ -201,7 +270,7 @@ export const MoveWithAnchorActionSchema = z.object({
   target: z.array(z.string()),
   fromAnchor: z.string(),
   toAnchor: z.string(),
-  offset: ExpressionSchema.optional(),
+  offset: Vec3ExpressionSchema.optional(),
 });
 
 export const RepeatModuleActionSchema = z.object({
@@ -267,6 +336,7 @@ export const BindingSchema = z.object({
 
 export const ConfigSchema = z.object({
   meta: ConfigMetaSchema,
+  style: StyleSchema.optional(),
   assets: z.array(AssetRefSchema).optional(),
   fields: z.array(FieldSchema),
   bindings: z.array(BindingSchema),

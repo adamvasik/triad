@@ -7,17 +7,36 @@ export * from './engine';
 // Export the expression evaluator
 export * from './evaluator';
 
-// Export the pricing engine
+// Export field validator
+export * from './validator';
+
+// Export the pricing engine and authoritative calculator
 export * from './pricing/pricingEngine';
 
-// Export Schema
+// Export Schemas
 export {
-    ConfigSchema,
-    FieldSchema,
-    BindingSchema,
-    ColorFieldSchema,
-    ScalarFieldSchema,
-    BooleanFieldSchema,
-    EnumFieldSchema,
-    DimensionFieldSchema
+  ConfigSchema,
+  ConfigMetaSchema,
+  StyleSchema,
+  ThemeSchema,
+  AssetRefSchema,
+  FieldSchema,
+  BindingSchema,
+  BindingActionSchema,
+  ExpressionSchema,
+  ColorFieldSchema,
+  ScalarFieldSchema,
+  BooleanFieldSchema,
+  EnumFieldSchema,
+  DimensionFieldSchema,
 } from './schema';
+
+export {
+  PricingRulesSchema,
+  PricingRuleSchema,
+  PerMeterPricingRuleSchema,
+  OptionFixedPricingRuleSchema,
+  FormulaPricingRuleSchema,
+  BomRuleSchema,
+} from './pricing/schema';
+export type { BomRule } from './pricing/schema';

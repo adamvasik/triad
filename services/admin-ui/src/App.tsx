@@ -1,11 +1,14 @@
-import { Outlet } from "react-router-dom";
-import { AuthProvider } from "./auth/AuthContext";
+import { Outlet } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function App() {
   return (
-    <AuthProvider>
-      <Outlet />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

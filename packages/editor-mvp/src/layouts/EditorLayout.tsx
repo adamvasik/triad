@@ -1,48 +1,101 @@
 import React from 'react';
 
 interface EditorLayoutProps {
-    sidebar: React.ReactNode;
-    main: React.ReactNode;
-    properties: React.ReactNode;
-    inspector: React.ReactNode;
-    bottomPanel?: React.ReactNode;
+  sidebar: React.ReactNode;
+  main: React.ReactNode;
+  properties: React.ReactNode;
+  inspector?: React.ReactNode;
+  bottomPanel?: React.ReactNode;
+  topBar?: React.ReactNode;
+  height?: string;
+  leftCollapsed?: boolean;
+  rightCollapsed?: boolean;
+  isCompactViewport?: boolean;
+  onCloseLeft?: () => void;
+  onCloseRight?: () => void;
 }
 
 export const EditorLayout: React.FC<EditorLayoutProps> = ({
-    sidebar,
-    main,
-    properties,
-    inspector,
-    bottomPanel
+  sidebar,
+  main,
+  properties,
+  inspector,
+  bottomPanel,
+  topBar,
+  height = '100dvh',
+  leftCollapsed = false,
+  rightCollapsed = false,
+  isCompactViewport = false,
+  onCloseLeft,
+  onCloseRight,
 }) => {
-    return (
-        <div className="editor-layout" style={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', background: '#f5f5f5' }}>
-            {/* Left Sidebar */}
-            <div className="editor-sidebar" style={{ width: '300px', borderRight: '1px solid #ddd', background: 'white', display: 'flex', flexDirection: 'column' }}>
-                {sidebar}
-            </div>
+  const showBackdrop = isCompactViewport && (!leftCollapsed || !rightCollapsed);
 
-            {/* Main Content Area */}
-            <div className="editor-main" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-                <div style={{ flex: 1, position: 'relative' }}>
-                    {main}
-                </div>
-                {bottomPanel && (
-                    <div style={{ height: '200px', borderTop: '1px solid #ddd', background: 'white' }}>
-                        {bottomPanel}
-                    </div>
-                )}
-            </div>
+  return (
+    <div
+      className="triad-editor-root"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height,
+        width: '100%',
+        overflow: 'hidden',
+      }}
+    >
+      {topBar && <div className="editor-topbar">{topBar}</div>}
 
-            {/* Right Panel (Properties + Inspector) */}
-            <div className="editor-right-panel" style={{ width: '350px', borderLeft: '1px solid #ddd', background: 'white', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ flex: 1, overflowY: 'auto', borderBottom: '1px solid #ddd' }}>
-                    {properties}
-                </div>
-                <div style={{ height: '300px', display: 'flex', flexDirection: 'column' }}>
-                    {inspector}
-                </div>
+      <div className="editor-layout">
+        {showBackdrop && (
+          <div
+            className="editor-drawer-backdrop"
+            onClick={() => {
+              onCloseLeft?.();
+              onCloseRight?.();
+            }}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Left Explorer */}
+        {!leftCollapsed && <aside className="editor-sidebar">{sidebar}</aside>}
+
+        {/* Main 3D / Flow Viewport + Pricing Dock */}
+        <section className="editor-main">
+          <div className="editor-main-canvas">{main}</div>
+          {bottomPanel && <div className="editor-bottom-dock">{bottomPanel}</div>}
+        </section>
+
+        {/* Right Inspector Panel (full height when inspector is hosted in left tabs) */}
+        {!rightCollapsed && (
+          <aside className="editor-right-panel">
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+            >
+              {properties}
             </div>
-        </div>
-    );
+            {inspector && (
+              <div
+                style={{
+                  height: '240px',
+                  flexShrink: 0,
+                  borderTop: '1px solid var(--studio-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflowY: 'auto',
+                }}
+              >
+                {inspector}
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
 };

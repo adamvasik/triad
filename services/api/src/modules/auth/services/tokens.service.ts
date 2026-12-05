@@ -2,19 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { hashToken, makeToken } from '../utils/crypto';
 import { add } from 'date-fns';
-import { RefreshToken } from '@prisma/client';
+import { RefreshToken, Prisma } from '@prisma/client';
+
+export type RotateRefreshResult =
+  | { status: 'ok'; newRawToken: string; newDbToken: RefreshToken; userId: string; sessionId: string }
+  | { status: 'not_found' }
+  | { status: 'expired'; userId: string }
+  | { status: 'revoked_reuse'; userId: string }
+  | { status: 'session_invalid'; userId: string }
+  | { status: 'user_suspended'; userId: string };
 
 @Injectable()
 export class TokensService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Creates a new refresh token for a user.
-   * @param userId The ID of the user.
-   * @param sessionId The ID of the session to associate the token with.
-   * @param ip The IP address of the client.
-   * @returns An object containing the raw token and the created database record.
-   */
   async createRefreshToken(
     userId: string,
     sessionId: string,
@@ -24,7 +25,7 @@ export class TokensService {
   }
 
   private async _createRefreshTokenInTx(
-    prisma: Omit<PrismaService, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+    prisma: Prisma.TransactionClient,
     userId: string,
     sessionId: string,
     ip?: string,
@@ -51,45 +52,58 @@ export class TokensService {
   }
 
   /**
-   * Rotates a refresh token. It finds the old token, revokes it, and creates a new one
-   * in a single atomic transaction.
-   * @param oldRawToken The raw refresh token to rotate.
-   * @param ip The IP address of the client.
-   * @returns A new raw token if the old one was valid, or null if it was not found, expired, or already revoked.
+   * Atomically rotates a refresh token using conditional update (`revoked: false`)
+   * so concurrent replays are detected safely and cannot both succeed.
    */
   async rotateRefreshToken(
     oldRawToken: string,
     ip?: string,
-  ): Promise<{ newRawToken: string; newDbToken: RefreshToken } | null> {
+  ): Promise<RotateRefreshResult> {
     const oldTokenHash = hashToken(oldRawToken);
 
     return this.prisma.$transaction(async (tx) => {
-      // 1. Find the original token.
-      const oldDbToken = await tx.refreshToken.findFirst({
-        where: {
-          tokenHash: oldTokenHash,
-          revoked: false,
-          expiresAt: { gt: new Date() },
+      const oldDbToken = await tx.refreshToken.findUnique({
+        where: { tokenHash: oldTokenHash },
+        include: {
+          session: { select: { id: true, isValid: true } },
+          user: { select: { id: true, isSuspended: true } },
         },
       });
 
-      // If token doesn't exist, is expired, or already revoked, it's invalid.
       if (!oldDbToken) {
-        // The caller should handle potential token reuse by checking for the hash in the DB.
-        return null;
+        return { status: 'not_found' };
       }
 
-      if (!oldDbToken.sessionId) {
-        return null;
+      if (oldDbToken.revoked) {
+        return { status: 'revoked_reuse', userId: oldDbToken.userId };
       }
 
-      // 2. Revoke the old token.
-      await tx.refreshToken.update({
-        where: { id: oldDbToken.id },
+      if (oldDbToken.expiresAt <= new Date()) {
+        await tx.refreshToken.updateMany({
+          where: { id: oldDbToken.id, revoked: false },
+          data: { revoked: true },
+        });
+        return { status: 'expired', userId: oldDbToken.userId };
+      }
+
+      if (oldDbToken.user?.isSuspended) {
+        return { status: 'user_suspended', userId: oldDbToken.userId };
+      }
+
+      if (!oldDbToken.sessionId || (oldDbToken.session && !oldDbToken.session.isValid)) {
+        return { status: 'session_invalid', userId: oldDbToken.userId };
+      }
+
+      // Atomic conditional revocation prevents parallel race conditions
+      const conditionalRevoke = await tx.refreshToken.updateMany({
+        where: { id: oldDbToken.id, revoked: false },
         data: { revoked: true },
       });
 
-      // 3. Create a new token.
+      if (conditionalRevoke.count !== 1) {
+        return { status: 'revoked_reuse', userId: oldDbToken.userId };
+      }
+
       const { rawToken: newRawToken, dbToken: newDbToken } =
         await this._createRefreshTokenInTx(
           tx,
@@ -97,22 +111,27 @@ export class TokensService {
           oldDbToken.sessionId,
           ip,
         );
-      
-      // 4. Link the old token to the new one for tracking.
+
       await tx.refreshToken.update({
         where: { id: oldDbToken.id },
         data: { replacedById: newDbToken.id },
       });
 
-      return { newRawToken, newDbToken };
+      await tx.session.update({
+        where: { id: oldDbToken.sessionId },
+        data: { lastSeenAt: new Date(), ...(ip ? { ip } : {}) },
+      });
+
+      return {
+        status: 'ok',
+        newRawToken,
+        newDbToken,
+        userId: oldDbToken.userId,
+        sessionId: oldDbToken.sessionId,
+      };
     });
   }
 
-  /**
-   * Finds a refresh token by its hash. This is useful for reuse detection.
-   * @param tokenHash The hashed token to find.
-   * @returns The refresh token record if found, otherwise null.
-   */
   async findTokenByHash(tokenHash: string): Promise<RefreshToken | null> {
     return this.prisma.refreshToken.findUnique({
       where: {
@@ -121,11 +140,6 @@ export class TokensService {
     });
   }
 
-  /**
-   * Revokes all tokens belonging to a specific user.
-   * @param userId The ID of the user whose tokens should be revoked.
-   * @returns The result of the update operation.
-   */
   async revokeTokensForUser(userId: string) {
     return this.prisma.refreshToken.updateMany({
       where: { userId, revoked: false },

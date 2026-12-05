@@ -8,6 +8,6 @@ import { OrgMembershipGuard } from './guards/org-membership.guard';
   imports: [PrismaModule],
   controllers: [OrganizationController],
   providers: [OrganizationService, OrgMembershipGuard],
-  exports: [OrganizationService],
+  exports: [OrganizationService, OrgMembershipGuard],
 })
 export class OrganizationModule {}

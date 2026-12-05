@@ -1,73 +1,63 @@
-# React + TypeScript + Vite
+# Triad Embedded 3D / AR Preview Runtime (`preview-ui`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Lightweight, customer-facing React 19 + Three.js (`@react-three/fiber`) SPA that renders published Triad 3D product configurators on custom tenant domains or inside third-party storefronts via iframe embedding.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Key Capabilities
 
-## React Compiler
+- **Standalone & Host-Mapped Modes** — Resolves published configurators by custom domain (`HostTenantMiddleware`), `?configId=...`, or standalone `?demo=true` mode using the bundled pergola demo.
+- **Safe DSL Runtime (`@triad/config`)** — Interprets fields, conditional visibility, multi-stage 3D bindings, and real-time client price estimates without dynamic `eval()`.
+- **Iframe Embed SDK (`public/embed.js`)** — Drop-in script (`window.TriadEmbed.mount(...)`) with automatic height resizing, URL state sync, and typed `postMessage` events (`triad:ready`, `triad:priceChange`, `triad:addToCart`, `triad:quoteCreated`, `triad:state`) plus host commands (`setFields`, `setLocale`, `reset`, `getState`).
+- **Quote Submission & Mobile AR (`ArModal`, `QuoteModal`)** — Submits customer configurations for server-authoritative quote generation (with optional Cloudflare Turnstile verification) and launches mobile AR via iOS Quick Look (`.usdz`) or WebXR / Android Scene Viewer.
 
-The React Compiler is currently not compatible with SWC. See [this issue](https://github.com/vitejs/vite-plugin-react/issues/428) for tracking the progress.
+---
 
-## Expanding the ESLint configuration
+## Embedding Example
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```html
+<div id="triad-configurator"></div>
+<script src="https://preview.your-domain.com/embed.js"></script>
+<script>
+  const embed = window.TriadEmbed.mount('#triad-configurator', {
+    baseUrl: 'https://preview.your-domain.com',
+    configId: 'your-config-id',
+    onPriceChange: (event) => console.log('Updated estimate:', event),
+    onQuoteCreated: (event) => console.log('Quote created:', event),
+  });
+</script>
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Environment Variables
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Copy `services/preview-ui/.env.example` to `services/preview-ui/.env.local`:
+
+```env
+# Optional Cloudflare Turnstile site key for public quote CAPTCHA protection
+VITE_TURNSTILE_SITE_KEY=
 ```
+
+---
+
+## Commands
+
+Run from the repository root:
+
+```bash
+# Start dev server (http://localhost:3001/?demo=true)
+pnpm --filter preview-ui dev
+
+# Type-check & production Vite build
+pnpm --filter preview-ui build
+
+# Run Jest unit tests
+pnpm --filter preview-ui test
+```
+
+---
+
+## License
+
+Governed by the root [Triad Source-Available Evaluation License](../../LICENSE). Commercial licensing terms are available in [COMMERCIAL_LICENSE.md](../../COMMERCIAL_LICENSE.md).

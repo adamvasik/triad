@@ -1,0 +1,67 @@
+Triad Source-Available Evaluation License
+Copyright (c) 2025-2026 Adam Vasik. All Rights Reserved.
+
+This Triad Source-Available Evaluation License ("License") governs access to and
+use of the Triad software, source code, documentation, configuration schemas,
+3D assets, infrastructure manifests, and related materials provided in this
+repository (collectively, the "Software") by Adam Vasik ("Copyright Holder").
+
+By viewing, cloning, downloading, compiling, or running the Software, you agree
+to the terms of this License.
+
+1. PERMITTED USES (NON-COMMERCIAL EVALUATION ONLY)
+Subject to full compliance with this License, the Copyright Holder grants you
+a revocable, non-exclusive, non-transferable, non-sublicensable, royalty-free
+license solely to view, clone, build, run locally, and execute automated tests
+against the Software on your own local workstation or private non-production
+development environment strictly for:
+  (a) Technical evaluation, code review, and portfolio or hiring assessment by
+      prospective employers, engineering teams, recruiters, or technical
+      reviewers; and
+  (b) Evaluating the Software's architecture, capabilities, and code quality for
+      the purpose of negotiating or purchasing a Commercial License.
+
+2. PROHIBITED USES (COMMERCIAL LICENSE REQUIRED)
+Except as expressly permitted in Section 1, you may NOT, without a separate
+written Commercial License executed by the Copyright Holder:
+  (a) Deploy, host, or operate the Software (or any substantial portion or
+      derivative work thereof) in any production, staging, internal business,
+      or public-facing environment;
+  (b) Use the Software for any commercial purpose, whether direct or indirect,
+      including internal company operations, client work, consulting
+      deliverables, or revenue-generating products or services;
+  (c) Offer, expose, or sublicense the Software (or any derivative work) as a
+      hosted service, Software-as-a-Service (SaaS), managed platform, or
+      white-label offering to third parties;
+  (d) Redistribute, publish, mirror, sell, rent, lease, or transfer copies of
+      the Software or any derivative works, in source or compiled form; or
+  (e) Remove, obscure, or alter any copyright, trademark, or license notices
+      contained in the Software.
+
+3. COMMERCIAL LICENSING & IP ACQUISITION
+Commercial deployment, white-label SaaS operation, enterprise self-hosting,
+source redistribution, and full intellectual property buyouts are available
+under separate commercial agreements. See COMMERCIAL_LICENSE.md or contact:
+
+  Adam Vasik — adamvsk.b@gmail.com
+
+4. THIRD-PARTY DEPENDENCIES
+This Software depends on third-party open-source packages listed in the
+workspace manifests (package.json, pnpm-lock.yaml). Those third-party
+components remain governed by their respective licenses. This License applies
+solely to the original Software authored by the Copyright Holder.
+
+5. RESERVATION OF RIGHTS & TERMINATION
+All rights not expressly granted under this License are reserved by the
+Copyright Holder. This License terminates automatically without notice if you
+breach any of its terms, upon which you must immediately cease all use and
+delete all copies of the Software in your possession.
+
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

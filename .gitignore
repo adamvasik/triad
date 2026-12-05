@@ -19,11 +19,16 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Environment variables
+# Environment variables & secrets
 .env
-.env.local
-.env.*.local
-.env.test
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
 keys/
 services/api/keys/
 

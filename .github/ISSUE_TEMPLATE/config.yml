@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Commercial Licensing & IP Buyout Inquiries
+    url: mailto:adamvsk.b@gmail.com?subject=Triad%20Commercial%20License%20Inquiry
+    about: Request pricing and terms for a White-Label Commercial License, Enterprise Deployment, or Full Platform Buyout.
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/adamvasik/triad/blob/main/SECURITY.md
+    about: Report security issues privately instead of opening a public issue.

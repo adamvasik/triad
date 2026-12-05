@@ -2,7 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "types": ["jest", "@testing-library/jest-dom", "node", "vite/client"]
   },
-  "include": ["src/**/*.test.tsx", "src/**/*.test.ts"]
+  "include": ["src/**/*.test.tsx", "src/**/*.test.ts", "tests/**/*.ts"]
 }

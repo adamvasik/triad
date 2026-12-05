@@ -1,14 +1,21 @@
 {
   "name": "@triad/editor-mvp",
   "version": "0.1.0",
+  "author": "Adam Vasik",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "type": "module",
+  "main": "./src/lib.ts",
+  "module": "./src/lib.ts",
+  "types": "./src/lib.ts",
+  "exports": {
+    ".": "./src/lib.ts"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc --noEmit && vite build",
     "serve": "vite preview",
-    "test": "jest",
+    "test": "jest --config jest.config.cjs",
     "lint": "eslint ."
   },
   "dependencies": {

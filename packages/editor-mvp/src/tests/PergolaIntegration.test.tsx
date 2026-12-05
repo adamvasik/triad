@@ -1,9 +1,7 @@
 import React from 'react';
 import { render, act, waitFor } from '@testing-library/react';
 import { Canvas } from '@react-three/fiber';
-import { BindingEngine } from '@triad/config/src/engine';
-import { Config } from '@triad/config/src/types';
-import { SceneAdapter } from '@triad/config/src/engine';
+import { BindingEngine, SceneAdapter, SceneNode, Config } from '@triad/config';
 import * as THREE from 'three';
 
 // Mock Scene Adapter for react-three-fiber
@@ -69,7 +67,7 @@ class R3fSceneAdapter implements SceneAdapter {
   getNode(nodeId: string) {
     return this.scene.getObjectByName(nodeId);
   }
-  spawnInstances(prefabId: string, count: number): import("@triad/config/src/engine").SceneNode[] {
+  spawnInstances(prefabId: string, count: number): SceneNode[] {
     const instances = [];
     for (let i = 0; i < count; i++) {
       const instance = new THREE.Mesh();

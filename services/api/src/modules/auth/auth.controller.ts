@@ -14,7 +14,7 @@ import {
   Delete,
   Param,
 } from '@nestjs/common';
-import { Throttle } from 'nestjs-throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { MfaService } from './services/mfa.service';
@@ -32,6 +32,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import type { User } from '@prisma/client';
 import { GetUser } from './decorators/get-user.decorator';
+import { constantTimeEqual } from '../../common/security/signed-token.util';
 
 @Controller('auth')
 export class AuthController {
@@ -44,34 +45,29 @@ export class AuthController {
   ) {}
 
   @Post('signup')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.CREATED)
   async signup(@Body() signUpDto: SignUpDto) {
     const { email, password, firstName, lastName } = signUpDto;
 
-    // In a multi-tenant app, org creation logic might be more complex.
-    // For now, create a simple organization for the new user.
-    const organization = await this.prisma.organization.create({
-      data: {
-        name: `${firstName || email}'s Organization`,
-      },
-    });
-
-    const { user, verificationSent } = await this.authService.register({
-      email,
-      password,
-      firstName,
-      lastName,
-      organizationId: organization.id,
-    });
+    const { user, organizationId, verificationSent } =
+      await this.authService.signupWithOrganization({
+        email,
+        password,
+        firstName,
+        lastName,
+      });
 
     return {
       success: true,
       userId: user.id,
+      organizationId,
       verificationSent,
     };
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() loginDto: LoginDto,
@@ -118,12 +114,19 @@ export class AuthController {
   ) {
     const oldRefreshToken = request.cookies['refreshToken'];
     const csrfTokenFromCookie = request.cookies['csrfToken'];
-    const csrfTokenFromHeader = request.headers['x-csrf-token'];
+    const csrfTokenHeaderRaw = request.headers['x-csrf-token'];
+    const csrfTokenFromHeader = Array.isArray(csrfTokenHeaderRaw)
+      ? csrfTokenHeaderRaw[0]
+      : csrfTokenHeaderRaw;
 
     if (!oldRefreshToken) {
       throw new UnauthorizedException('Refresh token not found.');
     }
-    if (!csrfTokenFromCookie || !csrfTokenFromHeader || csrfTokenFromCookie !== csrfTokenFromHeader) {
+    if (
+      !csrfTokenFromCookie ||
+      !csrfTokenFromHeader ||
+      !constantTimeEqual(csrfTokenFromCookie, csrfTokenFromHeader)
+    ) {
       throw new UnauthorizedException('Invalid CSRF token.');
     }
 
@@ -142,13 +145,10 @@ export class AuthController {
   @Get('me')
   @HttpCode(HttpStatus.OK)
   async getMe(@GetUser() user: User) {
-    // The GetUser decorator extracts the user object from the validated JWT payload.
-    // We can add more logic here to omit sensitive fields if necessary.
-    // For now, we return the user object as is.
-    // Sensitive data like password hash is already excluded by Prisma select statements in the service.
+    const profile = await this.authService.getUserProfile(user.id);
     return {
       success: true,
-      user,
+      user: profile,
     };
   }
 
@@ -160,11 +160,18 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response
   ) {
     const { refreshToken, csrfToken } = request.cookies;
-    const csrfTokenFromHeader = request.headers['x-csrf-token'];
+    const csrfTokenHeaderRaw = request.headers['x-csrf-token'];
+    const csrfTokenFromHeader = Array.isArray(csrfTokenHeaderRaw)
+      ? csrfTokenHeaderRaw[0]
+      : csrfTokenHeaderRaw;
 
     // CSRF protection is important on logout to prevent malicious sites
     // from logging a user out without their consent.
-    if (!csrfToken || !csrfTokenFromHeader || csrfToken !== csrfTokenFromHeader) {
+    if (
+      !csrfToken ||
+      !csrfTokenFromHeader ||
+      !constantTimeEqual(csrfToken, csrfTokenFromHeader)
+    ) {
       throw new UnauthorizedException('Invalid CSRF token.');
     }
 
@@ -186,6 +193,24 @@ export class AuthController {
     return { success: true, ...result };
   }
 
+  @Post('verify')
+  @HttpCode(HttpStatus.OK)
+  async verifyPost(@Body('token') token: string) {
+    if (!token) {
+      throw new UnauthorizedException('Verification token is missing.');
+    }
+    const result = await this.authService.verifyEmail(token);
+    return { success: true, ...result };
+  }
+
+  @Post('verify/resend')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  async resendVerification(@Body() body: RequestPasswordResetDto) {
+    await this.authService.resendVerificationEmail(body.email);
+    return { success: true };
+  }
+
   // --- Cookie & CSRF Helper Methods ---
 
   private _getRefreshTokenCookieOptions() {
@@ -194,7 +219,7 @@ export class AuthController {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'lax' as const,
-      path: '/auth/refresh',
+      path: this.configService.get<string>('REFRESH_COOKIE_PATH', '/'),
       maxAge: parseInt(this.configService.get('REFRESH_TOKEN_TTL_DAYS', '14')) * 24 * 60 * 60 * 1000,
     };
   }
@@ -221,12 +246,21 @@ export class AuthController {
 
   // --- MFA Endpoints ---
 
+  @Get('mfa/status')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async getMfaStatus(@GetUser() user: User) {
+    const status = await this.mfaService.getMfaStatus(user.id);
+    return { success: true, ...status };
+  }
+
   @Post('mfa/setup')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async setupMfa(@GetUser() user: User) {
-    const { qrCodeDataUrl, otpAuthUrl } = await this.mfaService.setupMfa(user);
-    return { success: true, qrCodeDataUrl, otpAuthUrl };
+    const { qrCodeDataUrl, otpAuthUrl, manualEntryKey } =
+      await this.mfaService.setupMfa(user);
+    return { success: true, qrCodeDataUrl, otpAuthUrl, manualEntryKey };
   }
 
   @Post('mfa/confirm')
@@ -238,7 +272,16 @@ export class AuthController {
     return { success: true, ...result };
   }
 
+  @Post('mfa/disable')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async disableMfa(@GetUser() user: User, @Body() mfaConfirmationDto: MfaConfirmationDto) {
+    const result = await this.mfaService.disableMfa(user.id, mfaConfirmationDto.code);
+    return { success: true, ...result };
+  }
+
   @Post('mfa/verify')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async verifyMfa(
     @Body() mfaVerifyDto: MfaVerifyDto,
@@ -256,6 +299,7 @@ export class AuthController {
     );
     
     this._setRefreshTokenCookie(response, refreshToken);
+    this._setCsrfTokenCookie(response);
 
     return { success: true, accessToken, user };
   }
@@ -297,7 +341,7 @@ export class AuthController {
   // --- Password Reset Endpoints ---
 
   @Post('password-reset/request')
-  @Throttle(5, 60000) // 5 requests per minute
+  @Throttle({ default: { limit: 5, ttl: 60_000 } }) // 5 requests per minute
   @HttpCode(HttpStatus.OK)
   async requestPasswordReset(
     @Body() requestPasswordResetDto: RequestPasswordResetDto,
@@ -308,7 +352,7 @@ export class AuthController {
   }
 
   @Post('password-reset/confirm')
-  @Throttle(5, 60000) // 5 requests per minute
+  @Throttle({ default: { limit: 5, ttl: 60_000 } }) // 5 requests per minute
   @HttpCode(HttpStatus.OK)
   async confirmPasswordReset(
     @Body() confirmPasswordResetDto: ConfirmPasswordResetDto,

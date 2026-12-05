@@ -4,6 +4,8 @@ import {
   NotFoundException,
   ConflictException,
   InternalServerErrorException,
+  Optional,
+  Logger,
 } from '@nestjs/common';
 import { UserService } from '../user/user.service';
 import { JwtService } from '@nestjs/jwt';
@@ -15,10 +17,17 @@ import { hashToken, makeToken } from './utils/crypto';
 import { add } from 'date-fns';
 import { CreateUserDto } from '../user/dto/create-user.dto';
 import { MfaService } from './services/mfa.service';
+import { MailService } from '../mail/mail.service';
+import {
+  resolveSigningSecret,
+  signMfaChallengeToken,
+  verifyMfaChallengeToken,
+} from '../../common/security/signed-token.util';
+import { TRIAL_DURATION_DAYS } from '../billing/plan-limits.util';
 
 @Injectable()
 export class AuthService {
-  private tempMfaSessions = new Map<string, { userId: string; expires: Date }>();
+  private readonly logger = new Logger(AuthService.name);
 
   constructor(
     private readonly userService: UserService,
@@ -27,25 +36,130 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly mfaService: MfaService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
-  /**
-   * Handles user registration. Hashes the password with Argon2, creates the user,
-   * and generates an email verification token.
-   */
-  async register(createUserDto: CreateUserDto) {
-    const { email, password, organizationId } = createUserDto;
+  private isProduction(): boolean {
+    return (
+      this.configService.get<string>('NODE_ENV') === 'production' ||
+      process.env.NODE_ENV === 'production'
+    );
+  }
 
-    // Check if user already exists
+  async signupWithOrganization(input: {
+    email: string;
+    password: string;
+    firstName?: string;
+    lastName?: string;
+  }) {
+    const email = input.email.trim().toLowerCase();
     const existingUser = await this.userService.findOne({ email });
     if (existingUser) {
       throw new ConflictException('User with this email already exists.');
     }
 
-    // Create user - UserService now handles hashing
-    const user = await this.userService.create(createUserDto);
+    const passwordHash = await argon2.hash(input.password);
+    const autoVerify =
+      !this.isProduction() &&
+      this.configService.get<string>('EMAIL_AUTO_VERIFY') === 'true';
 
-    // Find or create the OWNER role
+    const rawVerificationToken = makeToken();
+    const verificationTokenHash = hashToken(rawVerificationToken);
+
+    const { user, organization } = await this.prisma.$transaction(async (tx) => {
+      const createdOrg = await tx.organization.create({
+        data: {
+          name: `${input.firstName || email}'s Organization`,
+          trialEndsAt: add(new Date(), { days: TRIAL_DURATION_DAYS }),
+        },
+      });
+
+      const createdUser = await tx.user.create({
+        data: {
+          email,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          passwordHash,
+          ...(autoVerify ? { emailVerified: new Date() } : {}),
+        },
+      });
+
+      await tx.organizationMembership.create({
+        data: {
+          organizationId: createdOrg.id,
+          userId: createdUser.id,
+          role: 'OWNER',
+        },
+      });
+
+      let ownerRole = await tx.role.findUnique({ where: { name: 'OWNER' } });
+      if (!ownerRole) {
+        ownerRole = await tx.role.create({
+          data: { name: 'OWNER', description: 'Organization Owner' },
+        });
+      }
+
+      await tx.userRole.create({
+        data: {
+          userId: createdUser.id,
+          roleId: ownerRole.id,
+        },
+      });
+
+      await tx.verificationToken.create({
+        data: {
+          userId: createdUser.id,
+          tokenHash: verificationTokenHash,
+          purpose: 'emailVerification',
+          expiresAt: add(new Date(), { hours: 24 }),
+        },
+      });
+
+      return { user: createdUser, organization: createdOrg };
+    });
+
+    let verificationSent = false;
+    if (!autoVerify) {
+      try {
+        verificationSent =
+          (await this.mailService?.sendEmailVerification(user.email, rawVerificationToken)) ??
+          false;
+      } catch (err: any) {
+        this.logger.warn(`Verification email send failed for ${user.email}: ${err?.message}`);
+      }
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { passwordHash: _, ...safeUser } = user;
+    return {
+      user: safeUser,
+      organizationId: organization.id,
+      verificationSent,
+    };
+  }
+
+  /**
+   * Handles user registration. Hashes the password with Argon2, creates the user,
+   * and generates an email verification token.
+   */
+  async register(createUserDto: CreateUserDto & { orgRole?: 'OWNER' | 'ADMIN' | 'MEMBER' | 'BILLING' }) {
+    const email = createUserDto.email.trim().toLowerCase();
+
+    const existingUser = await this.userService.findOne({ email });
+    if (existingUser) {
+      throw new ConflictException('User with this email already exists.');
+    }
+
+    const createdUser = await this.userService.create({ ...createUserDto, email });
+    const autoVerify =
+      !this.isProduction() && this.configService.get<string>('EMAIL_AUTO_VERIFY') === 'true';
+    const user = autoVerify
+      ? await this.prisma.user.update({
+          where: { id: createdUser.id },
+          data: { emailVerified: new Date() },
+        })
+      : createdUser;
+
     let ownerRole = await this.prisma.role.findUnique({ where: { name: 'OWNER' } });
     if (!ownerRole) {
       ownerRole = await this.prisma.role.create({
@@ -53,7 +167,6 @@ export class AuthService {
       });
     }
 
-    // Assign the OWNER role to the new user
     await this.prisma.userRole.create({
       data: {
         userId: user.id,
@@ -61,7 +174,6 @@ export class AuthService {
       },
     });
 
-    // Create verification token
     const rawVerificationToken = makeToken();
     const verificationTokenHash = hashToken(rawVerificationToken);
     await this.prisma.verificationToken.create({
@@ -73,12 +185,16 @@ export class AuthService {
       },
     });
 
-    // In a real app, you would email the rawVerificationToken to the user here.
-    // For this implementation, we'll just confirm it was created.
-    
+    let verificationSent = false;
+    if (!autoVerify) {
+      verificationSent =
+        (await this.mailService?.sendEmailVerification(user.email, rawVerificationToken)) ??
+        false;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { passwordHash: _, ...result } = user;
-    return { user: result, verificationSent: true };
+    return { user: result, verificationSent };
   }
 
   /**
@@ -86,7 +202,8 @@ export class AuthService {
    * an access token and a refresh token.
    */
   async login(email: string, pass: string, ip?: string, userAgent?: string) {
-    const user = await this.userService.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.userService.findOne({ email: normalizedEmail });
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException('Invalid credentials.');
     }
@@ -96,24 +213,27 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials.');
     }
 
+    if (user.isSuspended) {
+      throw new UnauthorizedException('Account is suspended.');
+    }
+
     if (!user.emailVerified) {
-      // Or handle this case differently, e.g., resend verification email
       throw new UnauthorizedException('Please verify your email before logging in.');
     }
 
-    // Check if user has MFA enabled
     const mfaDevice = await this.prisma.mfaDevice.findFirst({
       where: { userId: user.id, confirmed: true },
     });
 
     if (mfaDevice) {
-      const tempSessionId = makeToken(32);
-      // Temporary session valid for 5 minutes
-      this.tempMfaSessions.set(tempSessionId, { userId: user.id, expires: add(new Date(), { minutes: 5 }) });
+      const tempSessionId = signMfaChallengeToken(
+        user.id,
+        resolveSigningSecret(this.configService),
+        300,
+      );
       return { mfaRequired: true, tempSessionId };
     }
-    
-    // Create a new session for this login
+
     const session = await this.prisma.session.create({
       data: {
         userId: user.id,
@@ -122,90 +242,121 @@ export class AuthService {
       },
     });
 
-    // Create tokens
-    const { rawToken: refreshToken } = await this.tokensService.createRefreshToken(user.id, session.id, ip);
+    const { rawToken: refreshToken } = await this.tokensService.createRefreshToken(
+      user.id,
+      session.id,
+      ip,
+    );
     const accessToken = await this._createAccessToken(user.id, session.id);
+    const profile = await this.getUserProfile(user.id);
 
     return {
       accessToken,
       refreshToken,
-      user: { id: user.id, email: user.email, name: user.firstName },
+      user: profile,
+    };
+  }
+
+  async getUserProfile(userId: string) {
+    const fullUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        emailVerified: true,
+        createdAt: true,
+        memberships: {
+          include: {
+            organization: {
+              select: {
+                id: true,
+                name: true,
+                plan: true,
+                status: true,
+                webhookUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!fullUser) return null;
+    const { memberships, ...rest } = fullUser;
+    return {
+      ...rest,
+      name: fullUser.firstName,
+      organizations: memberships.map((m) => ({
+        ...m.organization,
+        role: m.role,
+      })),
     };
   }
 
   /**
-   * Handles refresh token rotation and reuse detection.
+   * Handles refresh token rotation and strict reuse detection.
+   * Only replays of an already-revoked token trigger global session revocation.
    */
   async refreshTokenHandler(rawRefreshToken: string, ip?: string) {
-    // 1. Attempt to rotate the token.
     const rotationResult = await this.tokensService.rotateRefreshToken(rawRefreshToken, ip);
 
-    // 2. If rotation fails, it might be a reused token.
-    if (!rotationResult) {
-      const tokenHash = hashToken(rawRefreshToken);
-      const reusedToken = await this.tokensService.findTokenByHash(tokenHash);
+    if (rotationResult.status === 'revoked_reuse') {
+      this.logger.warn(`Refresh token reuse detected for user ${rotationResult.userId}`);
+      await this.revokeAllUserSessions(rotationResult.userId);
+      throw new UnauthorizedException('token_reuse_detected');
+    }
 
-      // If the token exists in the DB (but was invalid for rotation), it's a reuse attempt.
-      if (reusedToken) {
-        // Critical security measure: Revoke all sessions for this user.
-        await this.prisma.session.updateMany({
-          where: { userId: reusedToken.userId },
-          data: { isValid: false },
-        });
-        await this.tokensService.revokeTokensForUser(reusedToken.userId);
-        throw new UnauthorizedException('token_reuse_detected');
-      }
-      // If the token was not found at all, it's simply invalid.
+    if (rotationResult.status === 'expired') {
+      throw new UnauthorizedException('Refresh token has expired.');
+    }
+
+    if (rotationResult.status === 'user_suspended') {
+      throw new UnauthorizedException('Account is suspended.');
+    }
+
+    if (rotationResult.status === 'session_invalid') {
+      throw new UnauthorizedException('Session has been revoked.');
+    }
+
+    if (rotationResult.status !== 'ok') {
       throw new UnauthorizedException('Invalid refresh token.');
     }
 
-    // 3. If rotation succeeds, issue a new access token.
-    const { newDbToken, newRawToken } = rotationResult;
-    const session = await this.prisma.session.create({
-      data: {
-        userId: newDbToken.userId,
-        ip,
-      },
-    });
-    const newAccessToken = await this._createAccessToken(newDbToken.userId, session.id);
+    const newAccessToken = await this._createAccessToken(
+      rotationResult.userId,
+      rotationResult.sessionId,
+    );
     return {
       accessToken: newAccessToken,
-      newRefreshToken: newRawToken,
+      newRefreshToken: rotationResult.newRawToken,
     };
   }
 
-  /**
-   * Handles user logout by revoking the provided refresh token.
-   */
   async logout(rawRefreshToken: string) {
     const tokenHash = hashToken(rawRefreshToken);
     const token = await this.prisma.refreshToken.findFirst({
-        where: { tokenHash, revoked: false },
+      where: { tokenHash, revoked: false },
     });
 
     if (!token) {
-        // Even if token is not found, we can return success to not leak information.
-        return { success: true };
+      return { success: true };
     }
 
-    // Revoke the token and invalidate its session
     await this.prisma.refreshToken.update({
-        where: { id: token.id },
-        data: { revoked: true },
+      where: { id: token.id },
+      data: { revoked: true },
     });
     if (token.sessionId) {
-        await this.prisma.session.update({
-            where: { id: token.sessionId },
-            data: { isValid: false },
-        });
+      await this.prisma.session.updateMany({
+        where: { id: token.sessionId },
+        data: { isValid: false },
+      });
     }
 
     return { success: true };
   }
 
-  /**
-   * Verifies an email verification token.
-   */
   async verifyEmail(token: string) {
     const tokenHash = hashToken(token);
     const verificationToken = await this.prisma.verificationToken.findFirst({
@@ -221,7 +372,6 @@ export class AuthService {
       throw new NotFoundException('Verification token is invalid or has expired.');
     }
 
-    // Mark user as verified and consume the token
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: verificationToken.userId },
@@ -236,63 +386,86 @@ export class AuthService {
     return { verified: true };
   }
 
-  /**
-   * Creates a JWT access token.
-   */
+  async resendVerificationEmail(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.userService.findOne({ email: normalizedEmail });
+    if (user && !user.emailVerified) {
+      await this.prisma.verificationToken.updateMany({
+        where: {
+          userId: user.id,
+          purpose: 'emailVerification',
+          consumed: false,
+        },
+        data: { consumed: true },
+      });
+
+      const rawVerificationToken = makeToken();
+      const verificationTokenHash = hashToken(rawVerificationToken);
+      await this.prisma.verificationToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: verificationTokenHash,
+          purpose: 'emailVerification',
+          expiresAt: add(new Date(), { hours: 24 }),
+        },
+      });
+
+      try {
+        await this.mailService?.sendEmailVerification(user.email, rawVerificationToken);
+      } catch (err: any) {
+        this.logger.warn(
+          `Resend verification email failed for ${user.email}: ${err?.message}`,
+        );
+      }
+    }
+    return { success: true };
+  }
+
   private async _createAccessToken(userId: string, sessionId: string): Promise<string> {
     const payload = { sub: userId, sid: sessionId };
     return this.jwtService.signAsync(payload);
   }
 
   async verifyMfaAndLogin(tempSessionId: string, code: string, ip?: string, userAgent?: string) {
-    const tempSession = this.tempMfaSessions.get(tempSessionId);
-
-    // Clean up used or expired sessions
-    this.tempMfaSessions.delete(tempSessionId);
-    this._cleanupExpiredTempSessions();
-
-    if (!tempSession || tempSession.expires < new Date()) {
+    const userId = verifyMfaChallengeToken(
+      tempSessionId,
+      resolveSigningSecret(this.configService),
+    );
+    if (!userId) {
       throw new UnauthorizedException('MFA session is invalid or has expired.');
-    }
-
-    const { userId } = tempSession;
-    const isMfaCodeValid = await this.mfaService.verifyMfaCode(userId, code);
-
-    if (!isMfaCodeValid) {
-      throw new UnauthorizedException('Invalid MFA code.');
     }
 
     const user = await this.userService.findOne({ id: userId });
     if (!user) {
-      // This should be an impossible state if the temp session was valid
       throw new InternalServerErrorException();
     }
+    if (user.isSuspended) {
+      throw new UnauthorizedException('Account is suspended.');
+    }
 
-    // MFA code is valid, proceed with creating a real session and tokens
+    const isMfaCodeValid = await this.mfaService.verifyMfaCode(userId, code);
+    if (!isMfaCodeValid) {
+      throw new UnauthorizedException('Invalid MFA code.');
+    }
+
     const session = await this.prisma.session.create({
       data: { userId, ip, userAgent },
     });
 
-    const { rawToken: refreshToken } = await this.tokensService.createRefreshToken(user.id, session.id, ip);
+    const { rawToken: refreshToken } = await this.tokensService.createRefreshToken(
+      user.id,
+      session.id,
+      ip,
+    );
     const accessToken = await this._createAccessToken(user.id, session.id);
+    const profile = await this.getUserProfile(user.id);
 
     return {
       accessToken,
       refreshToken,
-      user: { id: user.id, email: user.email, name: user.firstName },
+      user: profile,
     };
   }
-
-  private _cleanupExpiredTempSessions() {
-    const now = new Date();
-    for (const [key, session] of this.tempMfaSessions.entries()) {
-      if (session.expires < now) {
-        this.tempMfaSessions.delete(key);
-      }
-    }
-  }
-
-  // --- Session Management Methods ---
 
   async listUserSessions(userId: string) {
     return this.prisma.session.findMany({
@@ -317,10 +490,11 @@ export class AuthService {
     });
 
     if (!session) {
-      throw new UnauthorizedException('Session not found or you do not have permission to revoke it.');
+      throw new UnauthorizedException(
+        'Session not found or you do not have permission to revoke it.',
+      );
     }
 
-    // Invalidate the session and revoke all associated refresh tokens
     await this.prisma.$transaction(async (tx) => {
       await tx.session.update({
         where: { id: sessionId },
@@ -336,8 +510,6 @@ export class AuthService {
   }
 
   async revokeAllUserSessions(userId: string) {
-    // This is an admin action, so we don't check for ownership.
-    // The check is handled by the RolesGuard at the controller level.
     await this.prisma.$transaction(async (tx) => {
       await tx.session.updateMany({
         where: { userId },
@@ -350,25 +522,27 @@ export class AuthService {
     });
     return { success: true };
   }
-  
-  // --- Password Reset Methods ---
 
   async requestPasswordReset(email: string) {
-    const user = await this.userService.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.userService.findOne({ email: normalizedEmail });
     if (user) {
-      // User found, create a reset token
+      await this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, used: false },
+        data: { used: true },
+      });
+
       const rawResetToken = makeToken();
       const tokenHash = hashToken(rawResetToken);
       await this.prisma.passwordResetToken.create({
         data: {
           userId: user.id,
           tokenHash,
-          expiresAt: add(new Date(), { hours: 1 }), // Token valid for 1 hour
+          expiresAt: add(new Date(), { hours: 1 }),
         },
       });
-      // In a real app, email the rawResetToken to the user here.
+      await this.mailService?.sendPasswordReset(user.email, rawResetToken);
     }
-    // To prevent user enumeration, always return a success response.
     return { success: true };
   }
 
@@ -389,17 +563,14 @@ export class AuthService {
     const passwordHash = await argon2.hash(newPassword);
 
     await this.prisma.$transaction(async (tx) => {
-      // Update the user's password
       await tx.user.update({
         where: { id: resetToken.userId },
         data: { passwordHash },
       });
-      // Mark the token as used
       await tx.passwordResetToken.update({
         where: { id: resetToken.id },
         data: { used: true },
       });
-      // Invalidate all sessions and refresh tokens for the user
       await tx.session.updateMany({
         where: { userId: resetToken.userId },
         data: { isValid: false },
@@ -414,8 +585,9 @@ export class AuthService {
   }
 
   async validateUser(email: string, pass: string): Promise<any> {
-    const user = await this.userService.findOne({ email });
-    if (user && user.passwordHash && await argon2.verify(user.passwordHash, pass)) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.userService.findOne({ email: normalizedEmail });
+    if (user && user.passwordHash && (await argon2.verify(user.passwordHash, pass))) {
       const { passwordHash, ...result } = user;
       return result;
     }

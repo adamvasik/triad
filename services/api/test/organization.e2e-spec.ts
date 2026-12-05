@@ -136,13 +136,33 @@ describe('OrganizationController (e2e)', () => {
             member = user;
         });
 
-        it('POST /org/:id/members - should add a member to an organization', async () => {
-            const anotherUser = await prisma.user.create({ data: { email: 'another@example.com' } });
+        it('POST /org/:id/members - should reject direct member addition for non-global-admin org owners and require invitations', async () => {
+            const { user: anotherUser, accessToken: anotherToken } = await createAuthenticatedUser(
+                'another@example.com',
+                organization.id,
+                OrganizationRole.MEMBER,
+            );
+            await prisma.organizationMembership.delete({
+                where: { userId_organizationId: { userId: anotherUser.id, organizationId: organization.id } },
+            });
+
             await request(app.getHttpServer())
                 .post(`/org/${organization.id}/members`)
                 .set('Authorization', `Bearer ${ownerToken}`)
                 .send({ email: anotherUser.email, userId: anotherUser.id, role: OrganizationRole.MEMBER })
+                .expect(403);
+
+            const inviteRes = await request(app.getHttpServer())
+                .post(`/org/${organization.id}/invitations`)
+                .set('Authorization', `Bearer ${ownerToken}`)
+                .send({ email: anotherUser.email, role: OrganizationRole.MEMBER })
                 .expect(201);
+
+            await request(app.getHttpServer())
+                .post('/org/join')
+                .set('Authorization', `Bearer ${anotherToken}`)
+                .send({ invitationCode: inviteRes.body.token })
+                .expect(200);
 
             const membership = await prisma.organizationMembership.findFirst({
                 where: {

@@ -1,20 +1,12 @@
-import { IsString, IsOptional, IsEnum } from 'class-validator';
-import { PlanType, OrganizationStatus } from '@prisma/client';
+import { IsString, IsOptional, IsUrl, ValidateIf } from 'class-validator';
 
 export class UpdateOrganizationDto {
   @IsString()
   @IsOptional()
   name?: string;
 
-  @IsEnum(PlanType)
+  @ValidateIf((_, v) => v !== undefined && v !== null && v !== '')
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   @IsOptional()
-  plan?: PlanType;
-
-  @IsEnum(OrganizationStatus)
-  @IsOptional()
-  status?: OrganizationStatus;
-
-  @IsString()
-  @IsOptional()
-  stripeCustomerId?: string;
+  webhookUrl?: string | null;
 }

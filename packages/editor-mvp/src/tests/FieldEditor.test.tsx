@@ -47,4 +47,43 @@ describe('FieldEditor', () => {
 
     expect(mockUpdateField).toHaveBeenCalledWith('car_color', { default: '#ff0000' });
   });
+
+  it('commits enum options on blur without stripping mid-typing commas and supports ConditionBuilder', () => {
+    const enumField: any = {
+      id: 'roofType',
+      type: 'enum',
+      label: 'Roof Type',
+      options: ['glass', 'louvers'],
+      default: 'glass',
+    };
+    const showRoofField: any = {
+      id: 'showRoof',
+      type: 'boolean',
+      label: 'Show Roof',
+      default: true,
+    };
+
+    render(
+      <FieldEditor
+        field={enumField}
+        allFields={[showRoofField, enumField]}
+        onUpdateField={mockUpdateField}
+      />,
+    );
+
+    const optInput = screen.getByLabelText('Options (comma-separated):');
+    fireEvent.change(optInput, { target: { value: 'glass, louvers, textile' } });
+    expect(mockUpdateField).not.toHaveBeenCalled();
+
+    fireEvent.blur(optInput);
+    expect(mockUpdateField).toHaveBeenCalledWith('roofType', {
+      options: ['glass', 'louvers', 'textile'],
+      default: 'glass',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add Visibility Condition/i }));
+    expect(mockUpdateField).toHaveBeenCalledWith('roofType', {
+      visibilityRule: { '==': [{ var: 'fields.showRoof' }, true] },
+    });
+  });
 });

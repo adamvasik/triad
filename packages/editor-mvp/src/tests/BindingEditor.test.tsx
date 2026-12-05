@@ -8,7 +8,7 @@ const mockUpdateBinding = jest.fn();
 const mockCreateBinding = jest.fn();
 
 const fields: z.infer<typeof FieldSchema>[] = [
-  { id: 'field_1', type: 'color', label: 'Color', default: '#fff' },
+  { id: 'field_1', type: 'color', label: 'Color', default: '#ffffff' },
 ];
 
 const binding: z.infer<typeof BindingSchema> = {
@@ -34,38 +34,134 @@ describe('BindingEditor', () => {
   });
 
   it('should render a message when no binding is selected', () => {
-    render(<BindingEditor binding={null} fields={fields} onUpdateBinding={mockUpdateBinding} onCreateBinding={mockCreateBinding} />);
+    render(
+      <BindingEditor
+        binding={null}
+        fields={fields}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
     expect(screen.getByText('Select a binding to edit, or create a new one.')).toBeInTheDocument();
   });
 
   it('should render the correct inputs for a binding', () => {
-    render(<BindingEditor binding={binding} fields={fields} onUpdateBinding={mockUpdateBinding} onCreateBinding={mockCreateBinding} />);
-    
+    render(
+      <BindingEditor
+        binding={binding}
+        fields={fields}
+        availableNodes={['body', 'spoiler']}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
+
     fireEvent.change(screen.getByLabelText('Stage:'), { target: { value: 'finalize' } });
 
     expect(screen.getByLabelText('Field Trigger:')).toHaveValue('field_1');
     expect(screen.getByLabelText('Action Type:')).toHaveValue('setColor');
-    expect(screen.getByLabelText('Target Node(s) (comma-separated):')).toHaveValue('body');
+    expect(screen.getByText('body')).toBeInTheDocument();
   });
 
-  it('should call onUpdateBinding when an action property is changed', () => {
-    render(<BindingEditor binding={binding} fields={fields} onUpdateBinding={mockUpdateBinding} onCreateBinding={mockCreateBinding} />);
-    
-    fireEvent.change(screen.getByLabelText('Stage:'), { target: { value: 'finalize' } });
-    const targetInput = screen.getByLabelText('Target Node(s) (comma-separated):');
-    fireEvent.change(targetInput, { target: { value: 'body, spoiler' } });
+  it('should call onUpdateBinding when a target node is added via TargetSelector', () => {
+    render(
+      <BindingEditor
+        binding={binding}
+        fields={fields}
+        availableNodes={['body', 'spoiler']}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
 
-    expect(mockUpdateBinding).toHaveBeenCalledWith('field_1', expect.objectContaining({
+    fireEvent.change(screen.getByLabelText('Stage:'), { target: { value: 'finalize' } });
+    const searchInput = screen.getByPlaceholderText('Search nodes...');
+    fireEvent.change(searchInput, { target: { value: 'spoiler' } });
+    fireEvent.click(screen.getByText('spoiler'));
+
+    expect(mockUpdateBinding).toHaveBeenCalledWith(
+      'field_1',
+      expect.objectContaining({
         stages: expect.arrayContaining([
-            expect.objectContaining({
-                name: 'finalize',
-                actions: expect.arrayContaining([
-                    expect.objectContaining({
-                        target: ['body', 'spoiler']
-                    })
-                ])
-            })
-        ])
-    }));
+          expect.objectContaining({
+            name: 'finalize',
+            actions: expect.arrayContaining([
+              expect.objectContaining({
+                target: ['body', 'spoiler'],
+              }),
+            ]),
+          }),
+        ]),
+      })
+    );
+  });
+
+  it('should auto-select the first non-empty stage', () => {
+    render(
+      <BindingEditor
+        binding={binding}
+        fields={fields}
+        availableNodes={['body', 'spoiler']}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
+
+    expect(screen.getByLabelText('Stage:')).toHaveValue('finalize');
+    expect(screen.getByLabelText('Action Type:')).toHaveValue('setColor');
+  });
+
+  it('should allow deleting an action from the current stage', () => {
+    render(
+      <BindingEditor
+        binding={binding}
+        fields={fields}
+        availableNodes={['body', 'spoiler']}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
+
+    fireEvent.click(screen.getByTitle('Delete action'));
+
+    expect(mockUpdateBinding).toHaveBeenCalledWith('field_1', {
+      stages: [
+        expect.objectContaining({
+          name: 'finalize',
+          actions: [],
+        }),
+      ],
+    });
+  });
+
+  it('should add selectedSceneNodes via quick assign button', () => {
+    render(
+      <BindingEditor
+        binding={binding}
+        fields={fields}
+        availableNodes={['body', 'spoiler']}
+        selectedSceneNodes={['spoiler']}
+        onUpdateBinding={mockUpdateBinding}
+        onCreateBinding={mockCreateBinding}
+      />
+    );
+
+    fireEvent.click(screen.getByText('+ Use Selected Scene Nodes (1)'));
+
+    expect(mockUpdateBinding).toHaveBeenCalledWith(
+      'field_1',
+      expect.objectContaining({
+        stages: expect.arrayContaining([
+          expect.objectContaining({
+            name: 'finalize',
+            actions: expect.arrayContaining([
+              expect.objectContaining({
+                target: ['body', 'spoiler'],
+              }),
+            ]),
+          }),
+        ]),
+      })
+    );
   });
 });

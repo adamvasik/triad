@@ -22,6 +22,7 @@ enum PlanType {
 
 enum OrganizationStatus {
   ACTIVE
+  PAST_DUE
   SUSPENDED
   IN_TRIAL
   ARCHIVED
@@ -75,21 +76,30 @@ enum QuoteStatus {
 /// Represents a tenant in the multi-tenant system.
 /// Each organization is an isolated workspace.
 model Organization {
-  id               String             @id @default(cuid())
-  name             String
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  plan             PlanType           @default(TRIAL)
-  status           OrganizationStatus @default(IN_TRIAL)
-  stripeCustomerId String?            @unique
+  id                   String             @id @default(cuid())
+  name                 String
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  plan                 PlanType           @default(TRIAL)
+  status               OrganizationStatus @default(IN_TRIAL)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?
+  trialEndsAt          DateTime?
+  webhookUrl           String?
+  webhookSecret        String?
 
   memberships OrganizationMembership[]
   configs     Config[]
   assets      Asset[]
   domains Domain[]
-  leads   Lead[]
-  quotes  Quote[]
+  leads       Lead[]
+  quotes      Quote[]
   invitations Invitation[]
+  analyticsEvents AnalyticsEvent[]
+  auditLogs       AuditLog[]
+  ssoConnection   SsoConnection?
+
+  @@index([stripeSubscriptionId])
 }
 
 /// Represents a user who belongs to an organization
@@ -141,11 +151,12 @@ model Invitation {
   expiresAt      DateTime
   createdAt      DateTime         @default(now())
   acceptedAt     DateTime?
-  inviter    User             @relation("sentInvitations", fields: [inviterId], references: [id])
+  inviter    User             @relation("sentInvitations", fields: [inviterId], references: [id], onDelete: Cascade)
   inviterId  String
 
   @@unique([email, organizationId])
   @@index([organizationId])
+  @@index([inviterId])
 }
 
 model UserRole {
@@ -203,6 +214,8 @@ model RefreshToken {
   @@index([userId])
   @@index([tokenHash])
   @@index([expiresAt])
+  @@index([sessionId])
+  @@index([replacedById])
 }
 
 model VerificationToken {
@@ -214,6 +227,7 @@ model VerificationToken {
   expiresAt DateTime
   createdAt DateTime @default(now())
   consumed  Boolean  @default(false)
+  @@unique([tokenHash])
   @@index([userId])
   @@index([expiresAt])
 }
@@ -226,6 +240,7 @@ model PasswordResetToken {
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
+  @@unique([tokenHash])
   @@index([userId])
   @@index([expiresAt])
 }
@@ -237,8 +252,9 @@ model MfaDevice {
   // For time-based one-time passwords (TOTP)
   type           String   // 'totp' | 'webauthn' etc.
   label          String?
-  secretHash     String   // hashed TOTP secret
-  confirmed      Boolean  @default(false)
+  secretHash       String   // hashed TOTP secret
+  backupCodeHashes Json?
+  confirmed        Boolean  @default(false)
   createdAt      DateTime @default(now())
   lastUsedAt     DateTime?
   isPrimary      Boolean  @default(false)
@@ -281,39 +297,62 @@ model Account {
 model Config {
   id          String       @id @default(cuid())
   name        String
+  slug        String?
   version     Int          @default(1)
   status      ConfigStatus @default(DRAFT)
   /// The canonical JSON definition for the UI, 3D bindings, and pricing.
-  jsonConfig  Json
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  jsonConfig          Json
+  publishedJsonConfig Json?
+  publishedAt         DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String
 
-  domains Domain[]
+  domains  Domain[]
+  quotes   Quote[]
+  versions ConfigVersion[]
 
   @@unique([organizationId, name, version])
   @@index([organizationId])
+  @@index([organizationId, status])
+}
+
+model ConfigVersion {
+  id         String   @id @default(cuid())
+  config     Config   @relation(fields: [configId], references: [id], onDelete: Cascade)
+  configId   String
+  version    Int
+  jsonConfig Json
+  createdAt  DateTime @default(now())
+
+  @@unique([configId, version])
+  @@index([configId])
 }
 
 /// Represents a digital asset (e.g., 3D model, texture) uploaded by an organization.
 model Asset {
-  id           String    @id @default(cuid())
-  fileName     String
+  id            String    @id @default(cuid())
+  fileName      String
   /// The unique path/key within the object storage (e.g., S3).
-  storagePath  String    @unique
-  assetType    AssetType
-  mimeType     String
-  sizeBytes    Int
+  storagePath   String    @unique
+  optimizedPath String?
+  usdzPath      String?
+  thumbnailPath String?
+  status        String    @default("UPLOADED")
+  assetType     AssetType
+  mimeType      String
+  sizeBytes     Int
   /// Can store asset-specific metadata, e.g., image dimensions or 3D model node names.
-  metadata     Json?
-  createdAt    DateTime  @default(now())
+  metadata      Json?
+  createdAt     DateTime  @default(now())
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Represents a custom domain linked to a specific configuration.
@@ -329,10 +368,11 @@ model Domain {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String
 
-  config   Config @relation(fields: [configId], references: [id], onDelete: Cascade)
+  config   Config @relation(fields: [configId], references: [id], onDelete: Restrict)
   configId String
 
   @@index([organizationId])
+  @@index([configId])
 }
 
 /// Represents a lead generated when an end-user requests a quote.
@@ -353,17 +393,22 @@ model Lead {
   quote Quote?
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Represents the server-authoritative quote generated from a lead.
 model Quote {
   id               String      @id @default(cuid())
+  config           Config?     @relation(fields: [configId], references: [id], onDelete: SetNull)
+  configId         String?
   /// Total price in the smallest currency unit (e.g., cents) to avoid floating-point errors.
   totalPriceCents  Int
   currency         String // ISO 4217 currency code, e.g., "USD"
   /// A JSON array of line items for a detailed price breakdown.
   lineItems        Json
   status           QuoteStatus @default(DRAFT)
+  pdfPath          String?
+  thumbnailPath    String?
   expiresAt        DateTime?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
@@ -376,4 +421,60 @@ model Quote {
   leadId String @unique // Enforces a one-to-one relationship with Lead
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, status])
+  @@index([configId])
+}
+
+model StripeWebhookEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model AnalyticsEvent {
+  id             String       @id @default(cuid())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  configId       String?
+  eventType      String
+  sessionId      String?
+  payload        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, eventType])
+  @@index([configId, eventType])
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  actorUserId    String?
+  action         String
+  targetType     String
+  targetId       String?
+  metadata       Json?
+  ip             String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, action])
+}
+
+model SsoConnection {
+  id                    String       @id @default(cuid())
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId        String       @unique
+  provider              String       @default("oidc")
+  issuerUrl             String
+  clientId              String
+  clientSecretEncrypted String
+  emailDomain           String?
+  enabled               Boolean      @default(false)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@index([emailDomain])
 }

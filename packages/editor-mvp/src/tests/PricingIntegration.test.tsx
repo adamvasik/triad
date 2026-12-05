@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react';
 import EditorApp from '../pages/EditorApp';
-import { Config } from '@triad/config/src/types';
+import { Config } from '@triad/config';
 
 const pergolaConfig: Config = {
   meta: { id: 'pergola_v3', name: 'Pergola', version: '3.0' },

@@ -14,7 +14,7 @@ import { ApiKeyService } from './services/apiKey.service';
 import { SessionsController } from './controllers/sessions.controller';
 import { AdminController } from './controllers/admin.controller';
 
-import * as fs from 'fs';
+import { loadJwtPrivateKey, loadJwtPublicKey } from './jwt-keys.util';
 
 @Module({
   imports: [
@@ -25,15 +25,12 @@ import * as fs from 'fs';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
-        const privateKeyPath = configService.get<string>('JWT_PRIVATE_KEY_PATH');
-        if (!privateKeyPath) {
-          throw new Error('JWT_PRIVATE_KEY_PATH must be configured');
-        }
-        const privateKey = fs.readFileSync(privateKeyPath, 'utf8');
+        const privateKey = loadJwtPrivateKey(configService);
+        const publicKey = loadJwtPublicKey(configService);
 
         return {
           privateKey,
-          publicKey: fs.readFileSync(configService.get<string>('JWT_PUBLIC_KEY_PATH') as string, 'utf8'),
+          publicKey,
           signOptions: {
             expiresIn: configService.get<string>('ACCESS_TOKEN_TTL', '15m'),
             algorithm: configService.get('JWT_ALGORITHM', 'RS256'),

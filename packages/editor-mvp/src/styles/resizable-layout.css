@@ -10,45 +10,73 @@
 .resizable-split-left,
 .resizable-split-right {
     height: 100%;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
     position: relative;
 }
 
 .resizable-split-divider {
-    width: 8px;
-    background: #e5e7eb;
+    width: 6px;
+    background: #e2e8f0;
     cursor: col-resize;
     position: relative;
-    transition: background 0.2s ease;
+    transition: background 0.15s ease;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 10;
+    touch-action: none;
+}
+
+.resizable-split-divider::before {
+    content: '';
+    position: absolute;
+    inset: 0 -6px;
+}
+
+.resizable-split-layout--vertical {
+    flex-direction: column;
+}
+
+.resizable-split-layout--vertical .resizable-split-divider {
+    width: 100%;
+    height: 8px;
+    cursor: row-resize;
+}
+
+.resizable-split-layout--vertical .resizable-split-divider::before {
+    inset: -6px 0;
+}
+
+.resizable-split-layout--vertical .resizable-split-divider-handle {
+    width: 36px;
+    height: 2px;
 }
 
 .resizable-split-divider:hover {
-    background: #d1d5db;
+    background: #cbd5e1;
 }
 
 .resizable-split-divider.dragging {
-    background: #3b82f6;
+    background: #007bff;
 }
 
 .resizable-split-divider-handle {
-    width: 3px;
-    height: 40px;
-    background: #9ca3af;
+    width: 2px;
+    height: 36px;
+    background: #94a3b8;
     border-radius: 2px;
-    transition: background 0.2s ease;
+    transition: background 0.15s ease;
 }
 
 .resizable-split-divider:hover .resizable-split-divider-handle {
-    background: #6b7280;
+    background: #475569;
 }
 
 .resizable-split-divider.dragging .resizable-split-divider-handle {
-    background: white;
+    background: #ffffff;
 }
 
 /* Binding Editor Layout Styles */
@@ -58,27 +86,39 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    background: #ffffff;
 }
 
 .binding-editor-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
-    background: white;
-    border-bottom: 1px solid #e5e7eb;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
     flex-shrink: 0;
 }
 
 .binding-editor-title {
-    font-size: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
     font-weight: 600;
-    color: #111827;
+    color: #0f172a;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .binding-editor-controls {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
 .binding-editor-content {
@@ -88,38 +128,40 @@
 }
 
 .binding-editor-btn {
-    padding: 6px 12px;
-    border: 1px solid #d1d5db;
-    background: white;
+    padding: 4px 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
+    transition: all 0.15s ease;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    white-space: nowrap;
 }
 
 .binding-editor-btn:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: #f1f5f9;
+    border-color: #94a3b8;
 }
 
 .binding-editor-btn.primary {
-    background: #3b82f6;
-    color: white;
-    border-color: #3b82f6;
+    background: #007bff;
+    color: #ffffff;
+    border-color: #007bff;
 }
 
 .binding-editor-btn.primary:hover {
-    background: #2563eb;
-    border-color: #2563eb;
+    background: #005fcc;
+    border-color: #005fcc;
 }
 
 .binding-editor-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
 }
 
 /* Full-screen mode */
@@ -130,18 +172,7 @@
     right: 0;
     bottom: 0;
     z-index: 1000;
-    background: white;
-}
-
-/* Animations */
-@keyframes slideInRight {
-    from {
-        transform: translateX(100%);
-    }
-
-    to {
-        transform: translateX(0);
-    }
+    background: #ffffff;
 }
 
 @keyframes fadeIn {
@@ -155,5 +186,5 @@
 }
 
 .binding-editor-layout.fullscreen .binding-editor-content {
-    animation: fadeIn 0.2s ease;
+    animation: fadeIn 0.15s ease;
 }

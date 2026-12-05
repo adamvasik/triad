@@ -1,5 +1,7 @@
 {
   "name": "@triad/admin",
+  "author": "Adam Vasik",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -11,11 +13,17 @@
     "test": "jest"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.6",
+    "@react-three/fiber": "^9.3.0",
+    "@triad/config": "workspace:*",
+    "@triad/editor-mvp": "workspace:*",
     "@vitejs/plugin-react-swc": "^4.1.0",
     "axios": "^1.12.2",
+    "lucide-react": "^0.511.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-router-dom": "^7.9.4"
+    "react-router-dom": "^7.9.4",
+    "three": "^0.165.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",

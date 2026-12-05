@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "triad.fullname" . }}-config
+  labels:
+    {{- include "triad.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  TRUST_PROXY_HOPS: {{ .Values.config.trustProxyHops | quote }}
+  APP_VERSION: {{ .Chart.AppVersion | quote }}
+  CORS_ORIGIN: {{ .Values.config.corsOrigin | quote }}
+  ADMIN_UI_HOST: {{ .Values.config.adminUiHost | quote }}
+  PUBLIC_API_URL: {{ .Values.config.publicApiUrl | quote }}
+  PLATFORM_CNAME_TARGET: {{ .Values.config.platformCnameTarget | quote }}
+  REQUIRE_CNAME_VERIFICATION: {{ .Values.config.requireCnameVerification | quote }}
+  ALLOW_DEV_DOMAIN_VERIFY: "false"
+  ALLOW_LOCAL_BILLING: "false"
+  EMAIL_AUTO_VERIFY: "false"
+  TLS_PROVIDER: {{ .Values.config.tlsProvider | quote }}
+  CERT_MANAGER_CLUSTER_ISSUER: {{ .Values.config.certManagerClusterIssuer | quote }}
+  K8S_NAMESPACE: {{ .Release.Namespace | quote }}
+  JWT_ALGORITHM: {{ .Values.config.jwtAlgorithm | quote }}
+  REFRESH_COOKIE_PATH: {{ .Values.config.refreshCookiePath | quote }}
+  S3_BUCKET: {{ .Values.config.s3Bucket | quote }}
+  AWS_REGION: {{ .Values.config.awsRegion | quote }}
+  S3_FORCE_PATH_STYLE: {{ .Values.config.s3ForcePathStyle | quote }}
+  REDIS_HOST: {{ .Values.config.redisHost | quote }}
+  REDIS_PORT: {{ .Values.config.redisPort | quote }}
+  REDIS_TLS: {{ .Values.config.redisTls | quote }}
+  SMTP_HOST: {{ .Values.config.smtpHost | quote }}
+  SMTP_PORT: {{ .Values.config.smtpPort | quote }}
+  SMTP_SECURE: {{ .Values.config.smtpSecure | quote }}
+  SMTP_FROM: {{ .Values.config.smtpFrom | quote }}
+  WORKER_CONCURRENCY: {{ .Values.config.workerConcurrency | quote }}
+  WORKER_METRICS_PORT: {{ .Values.config.workerMetricsPort | quote }}

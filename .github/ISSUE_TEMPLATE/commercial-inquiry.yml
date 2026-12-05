@@ -1,0 +1,42 @@
+name: Commercial Licensing Inquiry
+description: Inquire about purchasing a White-Label Commercial License, Enterprise Private Deployment, or Full Platform Buyout.
+title: "[License Inquiry] "
+labels: ["licensing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for your interest in licensing **Triad**. You can also reach out directly at **adamvsk.b@gmail.com**.
+        Review the available models in [COMMERCIAL_LICENSE.md](../../blob/main/COMMERCIAL_LICENSE.md).
+  - type: input
+    id: organization
+    attributes:
+      label: Company / Organization Name
+      placeholder: Acme 3D Solutions
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Licensing Model
+      options:
+        - White-Label Commercial License
+        - Enterprise Private Deployment
+        - Full Platform Buyout & IP Transfer
+        - Not sure yet — would like to discuss
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Intended Use Case & Timeline
+      description: Briefly describe how you plan to deploy or commercialize Triad, target launch timeline, and any custom integration requirements.
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Work Email (or preferred contact)
+      placeholder: name@company.com
+    validations:
+      required: true

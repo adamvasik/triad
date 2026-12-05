@@ -1,23 +1,27 @@
-import { BullModule, InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
 import { Test } from '@nestjs/testing';
+import { getQueueToken } from '@nestjs/bullmq';
 
-describe('AssetProcessingJob Integration', () => {
-  let queue: Queue;
+jest.mock('@gltf-transform/core', () => ({ NodeIO: jest.fn() }));
+jest.mock('@gltf-transform/extensions', () => ({ ALL_EXTENSIONS: [] }));
+jest.mock('@gltf-transform/functions', () => ({ prune: jest.fn(), dedup: jest.fn() }));
 
-  beforeEach(async () => {
+import { AssetProcessingJob } from '../src/jobs/asset-processing.job';
+
+describe('Worker Module Integration', () => {
+  it('registers queue token and resolves AssetProcessingJob', async () => {
+    const mockQueue = { add: jest.fn().mockResolvedValue({ id: 'job-1' }) };
     const module = await Test.createTestingModule({
-      imports: [
-        BullModule.forRoot({ connection: { host: 'localhost', port: 6379 } }),
-        BullModule.registerQueue({ name: 'asset-processing' }),
+      providers: [
+        AssetProcessingJob,
+        { provide: getQueueToken('asset-processing'), useValue: mockQueue },
       ],
     }).compile();
-    queue = module.get<Queue>(InjectQueue('asset-processing'));
-  });
 
-  it('should enqueue and process job', async () => {
+    const queue = module.get(getQueueToken('asset-processing'));
     await queue.add('process-asset', { assetId: '123', orgId: 'org1' });
-    // Wait for job to process (requires worker running in test env)
-    // Verify S3 output or DB updates
+    expect(mockQueue.add).toHaveBeenCalledWith('process-asset', {
+      assetId: '123',
+      orgId: 'org1',
+    });
   });
 });

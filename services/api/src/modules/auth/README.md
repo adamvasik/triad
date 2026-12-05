@@ -84,10 +84,7 @@ This service uses RS256 for signing JWTs, which requires a private/public key pa
 Run the following command to apply the necessary database schema changes:
 
 ```bash
-# This command requires an interactive environment.
-# In a non-interactive environment (like the one this agent uses),
-# this step must be handled manually by the user.
-pnpm --filter triad-backend exec prisma migrate dev
+pnpm --filter @triad/api exec prisma migrate dev
 ```
 
 ---
@@ -96,12 +93,12 @@ pnpm --filter triad-backend exec prisma migrate dev
 
 ### Start the Development Server
 ```bash
-pnpm --filter triad-backend run start:dev
+pnpm --filter @triad/api run start:dev
 ```
 
 ### Run Automated Tests
 ```bash
-pnpm --filter triad-backend run test:e2e
+pnpm --filter @triad/api run test:e2e
 ```
 
 ---

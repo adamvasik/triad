@@ -2,96 +2,97 @@ import React from 'react';
 import { ResizableSplitLayout } from './ResizableSplitLayout';
 import { ReactFlowBindingEditor } from './ReactFlowBindingEditor';
 import { Binding, Field } from '@triad/config';
+import { CloseIcon, GitBranchIcon, MaximizeIcon, MinimizeIcon } from './Icons';
 import '../styles/resizable-layout.css';
 
 interface BindingEditorLayoutProps {
-    fieldId: string | null;
-    bindings: Binding[];
-    fields: Field[];
-    preview3D: React.ReactNode;
-    isFullScreen: boolean;
-    onUpdateBindings: (bindings: Binding[]) => void;
-    onToggleFullScreen: () => void;
-    onClose: () => void;
+  fieldId: string | null;
+  bindings: Binding[];
+  fields: Field[];
+  preview3D: React.ReactNode;
+  isFullScreen: boolean;
+  onUpdateBindings: (bindings: Binding[]) => void;
+  onToggleFullScreen: () => void;
+  onClose: () => void;
+  fieldValues: Record<string, any>;
+  onFieldValueChange: (fieldId: string, value: any) => void;
+  onSelectStage?: (stage: string) => void;
 }
 
 export const BindingEditorLayout: React.FC<BindingEditorLayoutProps> = ({
-    fieldId,
-    bindings,
-    fields,
-    preview3D,
-    isFullScreen,
-    onUpdateBindings,
-    onToggleFullScreen,
-    onClose,
+  fieldId,
+  bindings,
+  fields,
+  preview3D,
+  isFullScreen,
+  onUpdateBindings,
+  onToggleFullScreen,
+  onClose,
+  fieldValues,
+  onFieldValueChange,
+  onSelectStage,
 }) => {
-    if (!fieldId) {
-        return null;
-    }
+  if (!fieldId) {
+    return null;
+  }
 
-    const currentField = fields.find(f => f.id === fieldId);
-    const fieldLabel = currentField?.label || fieldId;
+  const currentField = fields.find((f) => f.id === fieldId);
+  const fieldLabel = currentField?.label || fieldId;
 
-    const editorContent = (
-        <div className={`binding-editor-layout ${isFullScreen ? 'fullscreen' : ''}`}>
-            <div className="binding-editor-header">
-                <div className="binding-editor-title">
-                    {isFullScreen && '← '}
-                    Binding Editor: {fieldLabel}
-                </div>
-                <div className="binding-editor-controls">
-                    {isFullScreen && (
-                        <button className="binding-editor-btn" onClick={onClose}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M15 19l-7-7 7-7" />
-                            </svg>
-                            Back
-                        </button>
-                    )}
-                    <button className="binding-editor-btn" onClick={onToggleFullScreen}>
-                        {isFullScreen ? (
-                            <>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
-                                </svg>
-                                Split View
-                            </>
-                        ) : (
-                            <>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-                                </svg>
-                                Full Screen
-                            </>
-                        )}
-                    </button>
-                </div>
-            </div>
-            <div className="binding-editor-content">
-                <ReactFlowBindingEditor
-                    fieldId={fieldId}
-                    bindings={bindings}
-                    fields={fields}
-                    onUpdateBindings={onUpdateBindings}
-                />
-            </div>
+  const editorContent = (
+    <div className={`binding-editor-layout ${isFullScreen ? 'fullscreen' : ''}`}>
+      <div className="binding-editor-header">
+        <div className="binding-editor-title">
+          <GitBranchIcon size={14} />
+          <span>Flow Graph: {fieldLabel}</span>
         </div>
-    );
-
-    // Full-screen mode: editor only
-    if (isFullScreen) {
-        return editorContent;
-    }
-
-    // Split-screen mode: 3D preview on left, editor on right
-    return (
-        <ResizableSplitLayout
-            left={preview3D}
-            right={editorContent}
-            initialLeftWidth={50}
-            minLeftWidth={30}
-            maxLeftWidth={70}
-            storageKey="binding-editor-split-width"
+        <div className="binding-editor-controls">
+          <button
+            type="button"
+            className="binding-editor-btn"
+            onClick={onToggleFullScreen}
+            title={isFullScreen ? 'Exit full screen' : 'Expand flow graph'}
+          >
+            {isFullScreen ? <MinimizeIcon size={13} /> : <MaximizeIcon size={13} />}
+            {isFullScreen ? 'Split View' : 'Full Screen'}
+          </button>
+          <button
+            type="button"
+            className="binding-editor-btn"
+            onClick={onClose}
+            title="Close flow graph"
+          >
+            <CloseIcon size={13} />
+            Close
+          </button>
+        </div>
+      </div>
+      <div className="binding-editor-content">
+        <ReactFlowBindingEditor
+          fieldId={fieldId}
+          bindings={bindings}
+          fields={fields}
+          onUpdateBindings={onUpdateBindings}
+          fieldValues={fieldValues}
+          onFieldValueChange={onFieldValueChange}
+          onSelectStage={onSelectStage}
         />
-    );
+      </div>
+    </div>
+  );
+
+  if (isFullScreen) {
+    return editorContent;
+  }
+
+  return (
+    <ResizableSplitLayout
+      left={preview3D}
+      right={editorContent}
+      initialLeftWidth={52}
+      minLeftWidth={30}
+      maxLeftWidth={75}
+      storageKey="binding-editor-split-width"
+    />
+  );
 };

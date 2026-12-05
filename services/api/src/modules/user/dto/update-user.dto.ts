@@ -1,5 +1,4 @@
-import { IsEmail, IsString, IsOptional, IsEnum, MinLength } from 'class-validator';
-import { UserRole } from '../../../common/enums/user-role.enum';
+import { IsEmail, IsString, IsOptional, MinLength } from 'class-validator';
 
 export class UpdateUserDto {
   @IsEmail()
@@ -13,13 +12,13 @@ export class UpdateUserDto {
 
   @IsString()
   @IsOptional()
+  currentPassword?: string;
+
+  @IsString()
+  @IsOptional()
   firstName?: string;
 
   @IsString()
   @IsOptional()
   lastName?: string;
-
-  @IsEnum(UserRole)
-  @IsOptional()
-  role?: UserRole;
 }

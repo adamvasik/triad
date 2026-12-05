@@ -1,0 +1,12 @@
+apiVersion: v2
+name: triad
+description: Production Helm chart for the Triad 3D Product Configurator SaaS platform
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - triad
+  - configurator
+  - threejs
+  - nestjs
+  - saas

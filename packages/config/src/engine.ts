@@ -104,13 +104,9 @@ export class MockScene implements SceneAdapter {
     }
   }
 
-  scaleNode(target: string, scale: Vec3, anchor?: string) {
+  scaleNode(target: string, scale: Vec3, _anchor?: string) {
     if (this.nodes[target]) {
-      this.nodes[target].scale = [
-        this.nodes[target].scale[0] * scale[0],
-        this.nodes[target].scale[1] * scale[1],
-        this.nodes[target].scale[2] * scale[2],
-      ];
+      this.nodes[target].scale = [scale[0], scale[1], scale[2]];
     }
   }
 

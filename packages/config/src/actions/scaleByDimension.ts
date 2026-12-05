@@ -55,10 +55,22 @@ export function handleScaleByDimension(
       continue;
     }
 
+    const currentScale = originalNode.scale as
+      | [number, number, number]
+      | { x: number; y: number; z: number }
+      | undefined;
+    const readAxis = (idx: 0 | 1 | 2, axis: 'x' | 'y' | 'z'): number => {
+      if (!currentScale) return 1;
+      if (Array.isArray(currentScale)) {
+        return typeof currentScale[idx] === 'number' ? currentScale[idx] : 1;
+      }
+      return typeof currentScale[axis] === 'number' ? currentScale[axis] : 1;
+    };
+
     const scaleVec: [number, number, number] = [
-      axes.includes('x') ? newScale.x : originalNode.scale[0],
-      axes.includes('y') ? newScale.y : originalNode.scale[1],
-      axes.includes('z') ? newScale.z : originalNode.scale[2],
+      axes.includes('x') ? newScale.x : readAxis(0, 'x'),
+      axes.includes('y') ? newScale.y : readAxis(1, 'y'),
+      axes.includes('z') ? newScale.z : readAxis(2, 'z'),
     ];
 
     logger.log('scaleNode', { targetId, scaleVec, anchor });

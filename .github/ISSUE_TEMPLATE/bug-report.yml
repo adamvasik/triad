@@ -1,0 +1,45 @@
+name: Local Evaluation Bug Report
+description: Report a bug encountered while building or running Triad locally for evaluation.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - packages/config (@triad/config)
+        - packages/editor-mvp (@triad/editor-mvp)
+        - services/api (@triad/api)
+        - services/admin-ui (@triad/admin)
+        - services/preview-ui (preview-ui)
+        - services/worker (@saas/worker)
+        - infra (Docker / Helm / Nginx)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: A clear description of the bug and the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run `pnpm install`
+        2. Run `...`
+        3. Observe error
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS:
+        - Node.js version:
+        - pnpm version:
+        - Docker / local dev:

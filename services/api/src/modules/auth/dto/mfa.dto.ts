@@ -3,7 +3,7 @@ import { IsString, IsNotEmpty, Length } from 'class-validator';
 export class MfaConfirmationDto {
   @IsString()
   @IsNotEmpty()
-  @Length(6, 6)
+  @Length(6, 16)
   code: string;
 }
 
@@ -14,6 +14,6 @@ export class MfaVerifyDto {
 
   @IsString()
   @IsNotEmpty()
-  @Length(6, 6)
+  @Length(6, 16)
   code: string;
 }

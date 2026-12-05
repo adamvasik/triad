@@ -10,7 +10,10 @@ export interface FlowNode extends Node {
         action?: BindingAction;
         stage?: string;
         fieldId?: string;
+        when?: Binding['when'];
         targetDisplay?: string;
+        value?: any;
+        onChange?: (value: any) => void;
     };
 }
 
@@ -25,7 +28,12 @@ const NODE_HEIGHT = 100;
  * Convert bindings to ReactFlow nodes
  * Creates a field node for each unique field, and action nodes for each action in the binding stages
  */
-export function bindingsToNodes(bindings: Binding[], fields: Field[]): FlowNode[] {
+export function bindingsToNodes(
+    bindings: Binding[],
+    fields: Field[],
+    fieldValues: Record<string, any> = {},
+    onFieldValueChange?: (fieldId: string, value: any) => void
+): FlowNode[] {
     const nodes: FlowNode[] = [];
     const fieldMap = new Map(fields.map(f => [f.id, f]));
 
@@ -46,6 +54,8 @@ export function bindingsToNodes(bindings: Binding[], fields: Field[]): FlowNode[
                     type: field?.type || 'unknown',
                     field: field,
                     fieldId: binding.fieldId,
+                    value: fieldValues[binding.fieldId],
+                    onChange: onFieldValueChange ? (val) => onFieldValueChange(binding.fieldId, val) : undefined,
                 },
                 sourcePosition: Position.Right,
             });
@@ -75,6 +85,7 @@ export function bindingsToNodes(bindings: Binding[], fields: Field[]): FlowNode[
                         action: action,
                         stage: stage.name,
                         fieldId: binding.fieldId,
+                        when: binding.when,
                         targetDisplay,
                     },
                     targetPosition: Position.Left,
@@ -172,14 +183,29 @@ export function applyAutoLayout(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[
  * Convert ReactFlow nodes and edges back to bindings
  * This is used when the user modifies the graph
  */
-export function reactFlowToBindings(nodes: FlowNode[], edges: FlowEdge[]): Binding[] {
+export function reactFlowToBindings(
+    nodes: FlowNode[],
+    edges: FlowEdge[],
+    existingBindings: Binding[] = [],
+): Binding[] {
     const bindings: Map<string, Binding> = new Map();
+    const existingWhenByField = new Map<string, Binding['when']>();
+    existingBindings.forEach((b) => {
+        if (b.when !== undefined && !existingWhenByField.has(b.fieldId)) {
+            existingWhenByField.set(b.fieldId, b.when);
+        }
+    });
+
+    const connectedTargets = new Set(edges.map((e) => e.target));
 
     // Group action nodes by field
     const actionNodesByField = new Map<string, FlowNode[]>();
 
     nodes.forEach((node) => {
         if (node.type === 'actionNode' && node.data.fieldId) {
+            if (edges.length > 0 && !connectedTargets.has(node.id)) {
+                return;
+            }
             const fieldId = node.data.fieldId;
             if (!actionNodesByField.has(fieldId)) {
                 actionNodesByField.set(fieldId, []);
@@ -191,8 +217,12 @@ export function reactFlowToBindings(nodes: FlowNode[], edges: FlowEdge[]): Bindi
     // Build bindings from action nodes grouped by field
     actionNodesByField.forEach((actionNodes, fieldId) => {
         const stageMap = new Map<string, BindingAction[]>();
+        let whenExpr: Binding['when'] = existingWhenByField.get(fieldId);
 
         actionNodes.forEach((node) => {
+            if (whenExpr === undefined && node.data.when !== undefined) {
+                whenExpr = node.data.when;
+            }
             const stage = node.data.stage || 'finalize';
             if (!stageMap.has(stage)) {
                 stageMap.set(stage, []);
@@ -209,6 +239,7 @@ export function reactFlowToBindings(nodes: FlowNode[], edges: FlowEdge[]): Bindi
 
         bindings.set(fieldId, {
             fieldId,
+            ...(whenExpr !== undefined ? { when: whenExpr } : {}),
             stages,
         });
     });
@@ -222,12 +253,14 @@ export function reactFlowToBindings(nodes: FlowNode[], edges: FlowEdge[]): Bindi
 export function getNodesAndEdgesForField(
     fieldId: string,
     bindings: Binding[],
-    fields: Field[]
+    fields: Field[],
+    fieldValues: Record<string, any> = {},
+    onFieldValueChange?: (fieldId: string, value: any) => void
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {
     const fieldBindings = bindings.filter(b => b.fieldId === fieldId);
     const relevantFields = fields.filter(f => f.id === fieldId);
 
-    const nodes = bindingsToNodes(fieldBindings, relevantFields);
+    const nodes = bindingsToNodes(fieldBindings, relevantFields, fieldValues, onFieldValueChange);
     const edges = bindingsToEdges(fieldBindings);
 
     const layoutedNodes = applyAutoLayout(nodes, edges);

@@ -1,7 +1,25 @@
 {
     "name": "triad",
     "version": "1.0.0",
+    "description": "Triad — Multi-tenant 3D Product Configurator SaaS Platform",
+    "author": "Adam Vasik <adamvsk.b@gmail.com>",
+    "license": "SEE LICENSE IN LICENSE",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/adamvasik/triad.git"
+    },
     "private": true,
+    "scripts": {
+        "build:packages": "pnpm --filter @triad/config build && pnpm --filter @triad/utils build",
+        "build": "pnpm run build:packages && pnpm --filter @triad/api build && pnpm --filter @saas/worker build && pnpm --filter @triad/admin build && pnpm --filter preview-ui build",
+        "test": "pnpm --filter @triad/config test && pnpm --filter @triad/editor-mvp test && pnpm --filter @triad/api test && pnpm --filter @triad/admin test && pnpm --filter preview-ui test && pnpm --filter @saas/worker test",
+        "dev:api": "pnpm --filter @triad/api start:dev",
+        "dev:admin": "pnpm --filter @triad/admin dev",
+        "dev:preview": "pnpm --filter preview-ui dev",
+        "dev:worker": "pnpm --filter @saas/worker dev",
+        "docker:up": "docker compose -f infra/docker-compose.yml up --build",
+        "docker:down": "docker compose -f infra/docker-compose.yml down"
+    },
     "workspaces": [
         "packages/*",
         "services/*",

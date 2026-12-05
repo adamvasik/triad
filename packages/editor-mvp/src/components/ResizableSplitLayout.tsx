@@ -34,73 +34,117 @@ export const ResizableSplitLayout: React.FC<ResizableSplitLayoutProps> = ({
 
     const [leftWidth, setLeftWidth] = useState(getInitialWidth);
     const [isDragging, setIsDragging] = useState(false);
+    const [isVertical, setIsVertical] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const el = containerRef.current;
+        if (!el) return;
+
+        const updateOrientation = (width: number) => {
+            if (width > 0) {
+                setIsVertical(width < 760);
+            }
+        };
+
+        updateOrientation(el.getBoundingClientRect().width);
+
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                updateOrientation(entry.contentRect.width);
+            }
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+
+    const updateSplitFromPoint = useCallback(
+        (clientX: number, clientY: number) => {
+            if (!containerRef.current) return;
+            const containerRect = containerRef.current.getBoundingClientRect();
+            const rawPct = isVertical
+                ? ((clientY - containerRect.top) / Math.max(containerRect.height, 1)) * 100
+                : ((clientX - containerRect.left) / Math.max(containerRect.width, 1)) * 100;
+
+            const clampedWidth = Math.max(minLeftWidth, Math.min(maxLeftWidth, rawPct));
+            setLeftWidth(clampedWidth);
+
+            if (storageKey) {
+                localStorage.setItem(storageKey, clampedWidth.toString());
+            }
+        },
+        [isVertical, minLeftWidth, maxLeftWidth, storageKey]
+    );
+
+    const handlePointerDown = useCallback((e: React.PointerEvent) => {
+        e.preventDefault();
+        setIsDragging(true);
+    }, []);
 
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
         e.preventDefault();
         setIsDragging(true);
     }, []);
 
-    const handleMouseMove = useCallback(
-        (e: MouseEvent) => {
-            if (!isDragging || !containerRef.current) return;
-
-            const container = containerRef.current;
-            const containerRect = container.getBoundingClientRect();
-            const newLeftWidth = ((e.clientX - containerRect.left) / containerRect.width) * 100;
-
-            // Clamp the width
-            const clampedWidth = Math.max(minLeftWidth, Math.min(maxLeftWidth, newLeftWidth));
-            setLeftWidth(clampedWidth);
-
-            // Persist to localStorage
-            if (storageKey) {
-                localStorage.setItem(storageKey, clampedWidth.toString());
-            }
-        },
-        [isDragging, minLeftWidth, maxLeftWidth, storageKey]
-    );
-
-    const handleMouseUp = useCallback(() => {
-        setIsDragging(false);
-    }, []);
-
     useEffect(() => {
-        if (isDragging) {
-            document.addEventListener('mousemove', handleMouseMove);
-            document.addEventListener('mouseup', handleMouseUp);
-            document.body.style.cursor = 'col-resize';
-            document.body.style.userSelect = 'none';
+        if (!isDragging) return;
 
-            return () => {
-                document.removeEventListener('mousemove', handleMouseMove);
-                document.removeEventListener('mouseup', handleMouseUp);
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-            };
-        }
-    }, [isDragging, handleMouseMove, handleMouseUp]);
+        const handlePointerMove = (e: PointerEvent) => {
+            updateSplitFromPoint(e.clientX, e.clientY);
+        };
+        const handleMouseMove = (e: MouseEvent) => {
+            updateSplitFromPoint(e.clientX, e.clientY);
+        };
+        const handleStop = () => {
+            setIsDragging(false);
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handleStop);
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleStop);
+        document.body.style.cursor = isVertical ? 'row-resize' : 'col-resize';
+        document.body.style.userSelect = 'none';
+
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handleStop);
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleStop);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        };
+    }, [isDragging, isVertical, updateSplitFromPoint]);
+
+    const firstPaneStyle = isVertical
+        ? { width: '100%', height: `${leftWidth}%` }
+        : { width: `${leftWidth}%`, height: '100%' };
+
+    const secondPaneStyle = isVertical
+        ? { width: '100%', height: `${100 - leftWidth}%` }
+        : { width: `${100 - leftWidth}%`, height: '100%' };
 
     return (
-        <div ref={containerRef} className="resizable-split-layout">
-            <div
-                className="resizable-split-left"
-                style={{ width: `${leftWidth}%` }}
-            >
+        <div
+            ref={containerRef}
+            className={`resizable-split-layout ${isVertical ? 'resizable-split-layout--vertical' : ''}`}
+        >
+            <div className="resizable-split-left" style={firstPaneStyle}>
                 {left}
             </div>
 
             <div
                 className={`resizable-split-divider ${isDragging ? 'dragging' : ''}`}
+                onPointerDown={handlePointerDown}
                 onMouseDown={handleMouseDown}
+                role="separator"
+                aria-orientation={isVertical ? 'horizontal' : 'vertical'}
             >
                 <div className="resizable-split-divider-handle" />
             </div>
 
-            <div
-                className="resizable-split-right"
-                style={{ width: `${100 - leftWidth}%` }}
-            >
+            <div className="resizable-split-right" style={secondPaneStyle}>
                 {right}
             </div>
         </div>
