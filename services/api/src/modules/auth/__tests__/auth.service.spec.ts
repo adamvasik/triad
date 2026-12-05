@@ -49,9 +49,12 @@ describe('AuthService hardening', () => {
   };
 
   let service: AuthService;
+  let prevTokenHashSecret: string | undefined;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prevTokenHashSecret = process.env.TOKEN_HASH_SECRET;
+    process.env.TOKEN_HASH_SECRET = 'unit-test-signing-secret-123456';
     service = new AuthService(
       mockUserService,
       mockJwtService,
@@ -60,6 +63,14 @@ describe('AuthService hardening', () => {
       mockConfigService,
       mockMfaService,
     );
+  });
+
+  afterEach(() => {
+    if (prevTokenHashSecret !== undefined) {
+      process.env.TOKEN_HASH_SECRET = prevTokenHashSecret;
+    } else {
+      delete process.env.TOKEN_HASH_SECRET;
+    }
   });
 
   it('rejects suspended users during login', async () => {

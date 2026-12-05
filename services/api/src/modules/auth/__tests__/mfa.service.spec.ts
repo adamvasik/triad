@@ -22,10 +22,21 @@ describe('MfaService', () => {
   };
 
   let service: MfaService;
+  let prevTokenHashSecret: string | undefined;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prevTokenHashSecret = process.env.TOKEN_HASH_SECRET;
+    process.env.TOKEN_HASH_SECRET = 'unit-test-token-hash-secret-123456';
     service = new MfaService(mockPrisma, mockConfigService);
+  });
+
+  afterEach(() => {
+    if (prevTokenHashSecret !== undefined) {
+      process.env.TOKEN_HASH_SECRET = prevTokenHashSecret;
+    } else {
+      delete process.env.TOKEN_HASH_SECRET;
+    }
   });
 
   it('encrypts secret with AES-256-GCM on setup, confirms, reports status, and disables', async () => {
